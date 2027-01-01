@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'ui.dart';
 
 import 'catalog.dart';
 import 'main.dart';
@@ -151,15 +151,12 @@ class _AdminTile extends StatelessWidget {
                     ),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: AppColors.muted, fontSize: 12),
                     ),
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 CupertinoIcons.chevron_right,
                 color: AppColors.muted,
                 size: 18,
@@ -310,7 +307,7 @@ class AdminCollectionScreen extends StatelessWidget {
                                     Text(
                                       (doc.data()[subtitleKey] ?? '')
                                           .toString(),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: AppColors.muted,
                                         fontSize: 12,
                                       ),
@@ -320,7 +317,7 @@ class AdminCollectionScreen extends StatelessWidget {
                               ),
                               IconButton(
                                 onPressed: () => _openEditor(context, doc: doc),
-                                icon: const Icon(
+                                icon: Icon(
                                   CupertinoIcons.pencil,
                                   color: AppColors.purple,
                                 ),
@@ -726,7 +723,7 @@ class _ErrorCard extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.muted, fontSize: 12),
+            style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
         ],
       ),
@@ -859,7 +856,7 @@ class AdminUsersScreen extends StatelessWidget {
                 }
                 final docs = snapshot.data!.docs;
                 if (docs.isEmpty) {
-                  return const CardBox(
+                  return CardBox(
                     child: Text(
                       'No players registered yet.',
                       style: TextStyle(color: AppColors.muted),
@@ -896,7 +893,7 @@ class AdminUsersScreen extends StatelessWidget {
                                     Text(
                                       (doc.data()['email'] ?? 'Guest')
                                           .toString(),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: AppColors.muted,
                                         fontSize: 12,
                                       ),
@@ -906,7 +903,7 @@ class AdminUsersScreen extends StatelessWidget {
                               ),
                               Text(
                                 'Lv ${doc.data()['level'] ?? 1}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w900,
                                   color: AppColors.purple,
                                 ),

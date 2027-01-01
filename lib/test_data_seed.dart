@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/cupertino.dart' hide Text;
 
 import 'catalog.dart';
 import 'main.dart';

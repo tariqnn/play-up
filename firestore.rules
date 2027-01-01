@@ -34,8 +34,10 @@ service cloud.firestore {
         'preferredTime', 'publicProfile', 'setupComplete', 'lastSeenAt',
         'fcmTokens', 'lastFcmTokenUpdatedAt', 'notificationPreferences',
         'privacyPreferences', 'mustChangePassword', 'passwordChangedAt',
-        'updatedAt'
-      ]);
+        'gender', 'birthYear', 'guardianOk', 'language', 'updatedAt'
+      ])
+        && request.resource.data.get('gender', '') in ['', 'female', 'male']
+        && request.resource.data.get('language', '') in ['', 'en', 'ar'];
     }
     function validManagedUserUpdate() {
       return resource.data.role != 'superAdmin'
@@ -189,7 +191,7 @@ service cloud.firestore {
           && validAcademy()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'address', 'latitude', 'longitude', 'phone', 'email',
-          'imageUrl', 'imageUrls', 'description', 'sports', 'trainingPackages', 'packages', 'updatedAt'
+          'imageUrl', 'imageUrls', 'description', 'sports', 'trainingPackages', 'packages', 'cliqAlias', 'cliqName', 'updatedAt'
         ]));
       allow delete: if superAdmin();
     }

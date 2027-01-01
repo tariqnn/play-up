@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:playup/main.dart';
 import 'package:playup/design_system.dart';
+import 'package:playup/i18n.dart';
 import 'package:playup/test_data_seed.dart';
 
 void main() {
@@ -101,27 +102,38 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        await tester.ensureVisible(find.text('Continue as Guest'));
+        await tester.ensureVisible(find.text('Look around first'));
         expect(tester.takeException(), isNull);
       },
     );
   }
-  testWidgets('PlayUp welcome screen renders', (tester) async {
+  testWidgets('welcome offers an account, sign in and looking around', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
+    await tester.pumpAndSettle();
 
-    expect(find.text('PlayUp'), findsOneWidget);
-    expect(find.text('Next'), findsOneWidget);
-    expect(find.text('Continue as Guest'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName ==
-                'assets/images/sports/basketball_court_ball.png',
+    expect(find.text('Create account'), findsOneWidget);
+    expect(find.text('I have an account'), findsOneWidget);
+    expect(find.text('Look around first'), findsOneWidget);
+  });
+
+  testWidgets('welcome is fully Arabic when the app is', (tester) async {
+    AppLang.code.value = 'ar';
+    addTearDown(() => AppLang.code.value = 'en');
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: WelcomeScreen(),
+        ),
       ),
-      findsOneWidget,
     );
+    await tester.pumpAndSettle();
+
+    expect(find.text('حساب جديد'), findsOneWidget);
+    expect(find.text('عندي حساب'), findsOneWidget);
+    expect(find.text('Create account'), findsNothing);
   });
 
   testWidgets('court cards prefer the venue photo over generic sport art', (
@@ -146,54 +158,10 @@ void main() {
       ),
     );
 
-    final imageCard = tester.widget<SportImageCard>(
-      find.byType(SportImageCard),
-    );
+    final picture = tester.widget<SportPicture>(find.byType(SportPicture));
     expect(
-      imageCard.imageUrl,
+      picture.url,
       'asset:assets/images/infinity_sports/court_basketball_ac.jpeg',
     );
-  });
-
-  testWidgets('sports and adventure carousel moves without playback controls', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: true),
-          child: child!,
-        ),
-        home: const Scaffold(
-          body: SizedBox(width: 390, child: HomeSportCarousel()),
-        ),
-      ),
-    );
-    await tester.pump();
-
-    expect(find.text('Explore Sports & Adventure'), findsOneWidget);
-    expect(find.text('Pause'), findsNothing);
-    expect(find.text('Play'), findsNothing);
-    expect(find.text('Motion off'), findsNothing);
-    expect(find.text('Football'), findsWidgets);
-    expect(find.text('Basketball'), findsWidgets);
-    expect(find.text('Infinity Sports'), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget.runtimeType.toString() == 'CachedNetworkImage',
-      ),
-      findsNothing,
-    );
-
-    final pageView = tester.widget<PageView>(find.byType(PageView));
-    final initialPage = pageView.controller!.page!;
-    await tester.drag(find.byType(PageView), const Offset(-950, 0));
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Tennis'), findsWidgets);
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pump(const Duration(milliseconds: 450));
-    expect(pageView.controller!.page!, greaterThan(initialPage));
-
-    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

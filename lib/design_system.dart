@@ -1,210 +1,254 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 
-/// Fixed PlayUp player area theme. Academy discovery and academy-owned pages
-/// deliberately keep the light theme, regardless of the player's selection.
-ThemeData playUpPlayerDarkTheme() {
-  const background = Color(0xFF121212);
-  const surface = Color(0xFF1E1E1E);
-  const container = Color(0xFF242424);
-  const green = Color(0xFF1DB954);
-  const text = Color(0xFFF5F5F5);
-  const muted = Color(0xFFB3B3B3);
+/// PlayUp colours, taken from the app icon: night navy, the violet of the P
+/// and the green of "Up". Neutral colours follow light and dark mode.
+class AppColors {
+  /// Set by the app whenever light or dark mode changes.
+  static bool night = false;
+
+  static Color get background =>
+      night ? const Color(0xFF070C1D) : const Color(0xFFF3F5FB);
+  static Color get surface =>
+      night ? const Color(0xFF111833) : const Color(0xFFFFFFFF);
+  static Color get raised =>
+      night ? const Color(0xFF1A2347) : const Color(0xFFEBEEF8);
+  static Color get ink =>
+      night ? const Color(0xFFF3F5FF) : const Color(0xFF0B1230);
+  static Color get muted =>
+      night ? const Color(0xFFA3ACCC) : const Color(0xFF59627F);
+  static Color get line =>
+      night ? const Color(0xFF232D55) : const Color(0xFFE1E5F1);
+
+  /// The brand violet, for actions and selected things.
+  static Color get violet =>
+      night ? const Color(0xFFA592FF) : const Color(0xFF5B35E8);
+  static const violetFill = Color(0xFF6540F0);
+
+  /// Older screens call the main colour `purple`.
+  static Color get purple => violet;
+
+  /// Good news: money, open spots, wins.
+  static Color get green =>
+      night ? const Color(0xFF7FE07A) : const Color(0xFF14803C);
+
+  /// Waiting for someone else.
+  static Color get amber =>
+      night ? const Color(0xFFF5B942) : const Color(0xFF9A6200);
+
+  /// The bright green of "Up". Only on dark surfaces.
+  static const lime = Color(0xFF8BE85A);
+
+  static const dark = Color(0xFF0B1230);
+  static const dark2 = Color(0xFF17204A);
+  static const gold = Color(0xFFF5B942);
+  static const danger = Color(0xFFE5484D);
+
+  static const brandGradient = LinearGradient(
+    begin: Alignment.topRight,
+    end: Alignment.bottomLeft,
+    colors: [Color(0xFF7C3AED), Color(0xFF5B5BEA), Color(0xFF4FA8C9)],
+  );
+  static const nightGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF1B2250), Color(0xFF0B1230)],
+  );
+}
+
+/// Headline type, used for names, numbers and titles.
+TextStyle display(double size, {Color? color, FontWeight? weight}) => TextStyle(
+  fontFamily: 'Display',
+  fontFamilyFallback: const ['BodyArabic'],
+  fontSize: size,
+  height: 1.2,
+  fontWeight: weight ?? FontWeight.w700,
+  color: color ?? AppColors.ink,
+);
+
+ThemeData playUpPlayerDarkTheme() => playUpTheme(Brightness.dark);
+
+ThemeData playUpTheme(Brightness brightness) {
+  final night = brightness == Brightness.dark;
+  Color pick(int light, int dark) => Color(night ? dark : light);
+  final ink = pick(0xFF0B1230, 0xFFF3F5FF);
+  final muted = pick(0xFF59627F, 0xFFA3ACCC);
+  final surface = pick(0xFFFFFFFF, 0xFF111833);
+  final raised = pick(0xFFEBEEF8, 0xFF1A2347);
+  final line = pick(0xFFE1E5F1, 0xFF232D55);
+  final background = pick(0xFFF3F5FB, 0xFF070C1D);
+  final violet = pick(0xFF5B35E8, 0xFFA592FF);
   final scheme =
       ColorScheme.fromSeed(
-        seedColor: green,
-        brightness: Brightness.dark,
+        seedColor: const Color(0xFF6540F0),
+        brightness: brightness,
       ).copyWith(
-        primary: green,
-        onPrimary: Colors.white,
-        primaryContainer: const Color(0xFF123A22),
-        onPrimaryContainer: const Color(0xFFC9F4D6),
+        primary: violet,
+        onPrimary: pick(0xFFFFFFFF, 0xFF0B1230),
+        primaryContainer: pick(0xFFE9E4FF, 0xFF2A2468),
+        onPrimaryContainer: pick(0xFF32179B, 0xFFE4DEFF),
+        secondary: pick(0xFF14803C, 0xFF7FE07A),
+        secondaryContainer: raised,
+        onSecondaryContainer: ink,
         surface: surface,
-        surfaceContainer: container,
-        surfaceContainerHighest: const Color(0xFF2B2B2B),
-        onSurface: text,
+        surfaceContainerLow: surface,
+        surfaceContainer: surface,
+        surfaceContainerHigh: raised,
+        surfaceContainerHighest: raised,
+        onSurface: ink,
         onSurfaceVariant: muted,
-        outline: const Color(0xFF3A3A3A),
-        outlineVariant: const Color(0xFF303030),
-        error: const Color(0xFFFF6B6B),
+        outline: pick(0xFF8790AD, 0xFF59648F),
+        outlineVariant: line,
+        error: pick(0xFFC62F34, 0xFFFF8A8A),
       );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    fontFamily: 'Body',
+    fontFamilyFallback: const ['BodyArabic'],
+  );
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+  TextStyle head(double size) => TextStyle(
+    fontFamily: 'Display',
+    fontFamilyFallback: const ['BodyArabic'],
+    fontSize: size,
+    height: 1.22,
+    fontWeight: FontWeight.w700,
+    color: ink,
+  );
+  final button = TextStyle(
+    fontFamily: 'Display',
+    fontFamilyFallback: const ['BodyArabic'],
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    height: 1.2,
+  );
+  OutlineInputBorder field(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: color, width: width),
+      );
   return base.copyWith(
     scaffoldBackgroundColor: background,
     canvasColor: surface,
+    splashFactory: InkSparkle.splashFactory,
+    textTheme: base.textTheme
+        .copyWith(
+          headlineMedium: head(28),
+          headlineSmall: head(25),
+          titleLarge: head(20),
+          titleMedium: head(16),
+          bodyLarge: base.textTheme.bodyLarge!.copyWith(height: 1.5),
+          bodyMedium: base.textTheme.bodyMedium!.copyWith(height: 1.45),
+        )
+        .apply(bodyColor: ink, displayColor: ink),
+    appBarTheme: AppBarTheme(
+      backgroundColor: background,
+      foregroundColor: ink,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      centerTitle: false,
+      titleTextStyle: head(19),
+    ),
     cardTheme: CardThemeData(
       color: surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: shape.copyWith(side: const BorderSide(color: Color(0xFF303030))),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: background,
-      foregroundColor: text,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: container,
-      hintStyle: const TextStyle(color: muted),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        borderSide: BorderSide(color: Color(0xFF3A3A3A)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        borderSide: BorderSide(color: Color(0xFF3A3A3A)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        borderSide: BorderSide(color: green, width: 1.5),
-      ),
-    ),
-    navigationBarTheme: const NavigationBarThemeData(
-      backgroundColor: background,
-      surfaceTintColor: Colors.transparent,
-      indicatorColor: Color(0xFF123A22),
-      elevation: 0,
-    ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: surface,
-      modalBackgroundColor: surface,
-      surfaceTintColor: Colors.transparent,
-      showDragHandle: true,
-    ),
-  );
-}
-
-/// Shared controls and readable surfaces across player and academy journeys.
-ThemeData playUpTheme(Brightness brightness) {
-  final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF16C784),
-    brightness: brightness,
-    primary: dark ? const Color(0xFF55E6A7) : const Color(0xFF16C784),
-    surface: dark ? const Color(0xFF101815) : Colors.white,
-    onSurface: dark ? const Color(0xFFF1F7F4) : const Color(0xFF101614),
-    onSurfaceVariant: dark ? const Color(0xFFB2C1BA) : const Color(0xFF66736D),
-    outlineVariant: dark ? const Color(0xFF2C3933) : const Color(0xFFE4EAE7),
-  );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme);
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
-  return base.copyWith(
-    scaffoldBackgroundColor: dark
-        ? const Color(0xFF07110E)
-        : const Color(0xFFF7F9F8),
-    canvasColor: scheme.surface,
-    textTheme: base.textTheme.copyWith(
-      headlineSmall: TextStyle(
-        fontSize: 26,
-        height: 1.2,
-        fontWeight: FontWeight.w700,
-        color: scheme.onSurface,
-      ),
-      titleLarge: TextStyle(
-        fontSize: 22,
-        height: 1.25,
-        fontWeight: FontWeight.w700,
-        color: scheme.onSurface,
-      ),
-      titleMedium: TextStyle(
-        fontSize: 16,
-        height: 1.4,
-        fontWeight: FontWeight.w600,
-        color: scheme.onSurface,
-      ),
-      bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: scheme.onSurface),
-      bodyMedium: TextStyle(fontSize: 14, height: 1.5, color: scheme.onSurface),
-    ),
-    appBarTheme: AppBarTheme(
-      backgroundColor: scheme.surface,
-      foregroundColor: scheme.onSurface,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: false,
-    ),
-    cardTheme: CardThemeData(
-      color: scheme.surface,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
-      shape: shape.copyWith(side: BorderSide(color: scheme.outlineVariant)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: scheme.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      hintStyle: TextStyle(color: scheme.onSurfaceVariant),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: scheme.outlineVariant),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: scheme.outlineVariant),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: scheme.primary, width: 2),
-      ),
+      fillColor: surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      hintStyle: TextStyle(color: muted),
+      prefixIconColor: muted,
+      border: field(line),
+      enabledBorder: field(line),
+      focusedBorder: field(violet, 2),
     ),
     filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(48, 54),
-        shape: shape,
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-      ),
+      style:
+          FilledButton.styleFrom(
+            minimumSize: const Size(48, 52),
+            shape: shape,
+            textStyle: button,
+          ).copyWith(
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
+                  ? raised
+                  : const Color(0xFF6540F0),
+            ),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) =>
+                  states.contains(WidgetState.disabled) ? muted : Colors.white,
+            ),
+          ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(48, 52),
+        foregroundColor: ink,
+        backgroundColor: surface,
         shape: shape,
-        side: BorderSide(color: scheme.outlineVariant),
+        side: BorderSide(color: line, width: 1.4),
+        textStyle: button,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        foregroundColor: violet,
+        textStyle: button.copyWith(fontSize: 14),
+      ),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        foregroundColor: ink,
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: scheme.surface,
+      backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       indicatorColor: scheme.primaryContainer,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      labelTextStyle: WidgetStatePropertyAll(
-        TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: scheme.onSurface,
-        ),
-      ),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: surface,
+      indicatorColor: scheme.primaryContainer,
     ),
     chipTheme: base.chipTheme.copyWith(
       shape: const StadiumBorder(),
-      side: BorderSide(color: scheme.outlineVariant),
+      side: BorderSide(color: line),
+      backgroundColor: surface,
       selectedColor: scheme.primaryContainer,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
     ),
-    dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 24),
+    dividerTheme: DividerThemeData(color: line, space: 24),
     dialogTheme: DialogThemeData(
-      backgroundColor: scheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: scheme.surface,
-      modalBackgroundColor: scheme.surface,
+      backgroundColor: surface,
+      modalBackgroundColor: surface,
+      surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF17204A),
+      contentTextStyle: const TextStyle(
+        color: Colors.white,
+        fontFamily: 'Body',
+        fontFamilyFallback: ['BodyArabic'],
+        fontWeight: FontWeight.w600,
+      ),
       shape: shape,
     ),
     pageTransitionsTheme: const PageTransitionsTheme(

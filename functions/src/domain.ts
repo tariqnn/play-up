@@ -109,6 +109,7 @@ export function calculateEffectiveHourlyRate(
   basePriceMinor: number,
   start: Date,
   config?: PeakPricingConfig,
+  timeZone = "Asia/Amman",
 ): { hourlyRateMinor: number; isPeak: boolean } {
   if (
     config &&
@@ -117,7 +118,8 @@ export function calculateEffectiveHourlyRate(
     typeof config.peakPriceMinor === "number" &&
     config.peakPriceMinor > 0
   ) {
-    const hour = start.getHours();
+    // Peak hours are written in the venue's own time, never the server's.
+    const hour = Number(new Intl.DateTimeFormat("en-GB", {timeZone, hour: "2-digit", hourCycle: "h23"}).format(start));
     const isPeak = hour >= config.peakHourStart && hour < config.peakHourEnd;
     if (isPeak) {
       return { hourlyRateMinor: config.peakPriceMinor, isPeak: true };
@@ -150,4 +152,47 @@ export function calculateNextReliability(
   if (action === "lateCancel") return Math.max(0, Math.round(current - 15));
   if (action === "noShow") return Math.max(0, Math.round(current - 25));
   return current;
+}
+
+/** Who won, from the point of view of team A: 1 win, 0.5 draw, 0 loss. */
+export function matchOutcome(teamAScore: number, teamBScore: number): number {
+  return teamAScore === teamBScore ? 0.5 : teamAScore > teamBScore ? 1 : 0;
+}
+
+export type TeamRatings = {id: string; rating: number};
+
+/**
+ * New rating for every player after a confirmed result. Each team plays as the
+ * average of its players, and newcomers start at 2.5 on the 1 to 7 scale.
+ */
+export function rateTeams(
+  teamA: TeamRatings[], teamB: TeamRatings[], teamAScore: number, teamBScore: number,
+): Record<string, {rating: number; delta: number}> {
+  if (!teamA.length || !teamB.length) throw new Error("Both teams need players.");
+  const start = (value: number) => value > 0 ? value : 2.5;
+  const average = (team: TeamRatings[]) => team.reduce((sum, player) => sum + start(player.rating), 0) / team.length;
+  const expectedA = 1 / (1 + Math.pow(10, (average(teamB) - average(teamA)) * 100 / 400));
+  const delta = 0.3 * (matchOutcome(teamAScore, teamBScore) - expectedA);
+  const result: Record<string, {rating: number; delta: number}> = {};
+  for (const [team, change] of [[teamA, delta], [teamB, -delta]] as const) {
+    for (const player of team) {
+      const before = start(player.rating);
+      const rating = Number(Math.max(1, Math.min(7, before + change)).toFixed(2));
+      result[player.id] = {rating, delta: Number((rating - before).toFixed(2))};
+    }
+  }
+  return result;
+}
+
+/** True when the two lists split exactly the given players, with nobody missing or repeated. */
+export function isFairSplit(players: string[], teamA: string[], teamB: string[]): boolean {
+  const all = [...teamA, ...teamB];
+  return teamA.length > 0 && teamB.length > 0 && Math.abs(teamA.length - teamB.length) <= 1
+    && all.length === players.length && new Set(all).size === all.length
+    && all.every(id => players.includes(id));
+}
+
+/** Women-only games are limited to players who chose "female" in their own profile. */
+export function audienceAllows(audience: unknown, gender: unknown): boolean {
+  return audience !== "women" || gender === "female";
 }

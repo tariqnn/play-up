@@ -11,6 +11,7 @@ bool isLeaderboardProfileEligible(Map<String, dynamic> profile) {
       normalizedName == 'guest player') {
     return false;
   }
-  return !RegExp(r'\b(uat|demo|test|sample|dummy|placeholder)\b')
-      .hasMatch(normalizedName);
+  return !RegExp(
+    r'\b(uat|demo|test|sample|dummy|placeholder)\b',
+  ).hasMatch(normalizedName);
 }

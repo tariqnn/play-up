@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -122,7 +122,7 @@ class _SportActivitiesScreenState extends State<SportActivitiesScreen> {
                       color: AppColors.green.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
                         Icon(
                           Icons.payments_outlined,
@@ -367,7 +367,7 @@ class _SportActivityCard extends StatelessWidget {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Activity price',
                             style: TextStyle(
                               fontSize: 11,
@@ -378,7 +378,7 @@ class _SportActivityCard extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             activity.priceLabel,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
                               color: AppColors.green,
@@ -507,7 +507,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 CupertinoIcons.location_solid,
                                 size: 14,
                                 color: AppColors.purple,
@@ -515,7 +515,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                               const SizedBox(width: 4),
                               Text(
                                 activity.location,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppColors.muted,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
@@ -526,7 +526,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 CupertinoIcons.clock,
                                 size: 14,
                                 color: AppColors.muted,
@@ -534,7 +534,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                               const SizedBox(width: 4),
                               Text(
                                 activity.duration,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppColors.muted,
                                   fontSize: 13,
                                 ),
@@ -558,7 +558,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      const Text(
+                      Text(
                         'PRICE',
                         style: TextStyle(
                           color: AppColors.green,
@@ -568,7 +568,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                       ),
                       Text(
                         activity.priceLabel.split(' / ').first,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.green,
                           fontWeight: FontWeight.w900,
                           fontSize: 18,
@@ -605,7 +605,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.check_circle_rounded,
                       color: AppColors.green,
                       size: 18,
@@ -631,7 +631,7 @@ class ActivityDetailsSheet extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     CupertinoIcons.person_badge_plus,
                     color: AppColors.purple,
                   ),
@@ -649,7 +649,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                         ),
                         Text(
                           'Verified Outdoor Partner • ${activity.operatorPhone}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.muted,
                             fontSize: 11,
                           ),

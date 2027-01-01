@@ -1,7 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:playup/main.dart';
-import 'package:playup/more_screens2.dart';
 
 void main() {
   group('Cash-First & Market-Leading Features Tests', () {
@@ -53,7 +52,7 @@ void main() {
         'hostReliability': 96,
       });
 
-      expect(match.pricePerPlayer, 'JOD 5.00');
+      expect(match.pricePerPlayer, 'JOD 5');
       expect(match.hostReliability, 96);
       expect(match.scoreStatus, 'pendingConfirmation');
     });

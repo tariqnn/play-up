@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'ui.dart';
 
 class DashboardWidgetSpec {
   const DashboardWidgetSpec(this.id, this.title, this.icon, this.value);

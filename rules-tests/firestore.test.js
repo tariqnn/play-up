@@ -183,3 +183,16 @@ test('promotion usage is immutable to clients and academy offers require a posit
     pointsCost: 500, partner: 'Academy reward', category: 'Academy', active: true,
   }));
 });
+
+test('a venue can publish its own CliQ alias but not another venue\'s', async () => {
+  const db = env.authenticatedContext('owner-a', {email_verified: true}).firestore();
+  await assertSucceeds(updateDoc(doc(db, 'academies/academy-a'), {cliqAlias: 'VENUEA', cliqName: 'Venue A'}));
+  await assertFails(updateDoc(doc(db, 'academies/academy-b'), {cliqAlias: 'VENUEA'}));
+});
+
+test('players can set their own age, gender and language but never their rating', async () => {
+  const db = env.authenticatedContext('player', {email_verified: true}).firestore();
+  await assertSucceeds(updateDoc(doc(db, 'users/player'), {birthYear: 2000, gender: 'female', guardianOk: false, language: 'ar'}));
+  await assertFails(updateDoc(doc(db, 'users/player'), {ratings: {Padel: 7}}));
+  await assertFails(updateDoc(doc(db, 'users/owner-a'), {birthYear: 2000}));
+});

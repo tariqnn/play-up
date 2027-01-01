@@ -6,7 +6,8 @@ import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onDocumentCreated, onDocumentWritten} from "firebase-functions/v2/firestore";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {setGlobalOptions} from "firebase-functions/v2/options";
-import {assertTransition, calculateEffectiveHourlyRate, calculateNextReliability, calculateRatingDelta, calculateSettlement, calculateTotal, canHostExternalMatches, canPublishPublicProfile, overlaps, userBlockDocumentId} from "./domain";
+import {assertTransition, calculateEffectiveHourlyRate, calculateNextReliability, calculateSettlement, calculateTotal, canHostExternalMatches, canPublishPublicProfile, audienceAllows, isFairSplit, matchOutcome, overlaps, rateTeams, userBlockDocumentId} from "./domain";
+import {arabicTitle} from "./arabic";
 import {randomBytes} from "node:crypto";
 import {defineSecret, defineString} from "firebase-functions/params";
 import {buildAuthEmail, PLAYUP_EMAIL_LOGO_CID, PLAYUP_EMAIL_LOGO_URL, playUpActionLink} from "./auth-email";
@@ -95,6 +96,11 @@ export const syncPublicProfile = onDocumentWritten("users/{userId}", async (even
     rankTitle: data.rankTitle ?? "Rookie",
     xp: data.xp ?? 0,
     rating: data.rating ?? 0,
+    ratings: data.ratings ?? {},
+    reliability: data.reliability ?? 100,
+    matches: data.matches ?? 0,
+    winRate: data.winRate ?? 0,
+    mvpCount: data.mvpCount ?? 0,
     sports: data.sports ?? [],
     updatedAt: FieldValue.serverTimestamp(),
   }, {merge: true});
@@ -189,7 +195,7 @@ function bookingTotal(
           peakHourStart: court.peakHourStart != null ? Number(court.peakHourStart) : undefined,
           peakHourEnd: court.peakHourEnd != null ? Number(court.peakHourEnd) : undefined,
           peakPriceMinor: court.peakPriceMinor != null ? Number(court.peakPriceMinor) : undefined,
-        })
+        }, String(court.timezone ?? "Asia/Amman"))
       : { hourlyRateMinor: Number(court.basePriceMinor), isPeak: false };
     const total = calculateTotal({
       basePriceMinor: effective.hourlyRateMinor,
@@ -773,14 +779,18 @@ export const joinMatch = onCall(callableOptions, async (request) => {
     const snap = await tx.get(ref);
     const match = snap.data();
     if (!match || match.status !== "open") throw new HttpsError("failed-precondition", "Match is not open.");
+    if (!audienceAllows(match.audience, user.gender)) {
+      throw new HttpsError("permission-denied", "This game is for women only.");
+    }
     const bookingId = typeof match.bookingId === "string" ? match.bookingId.trim() : "";
-    if (!bookingId) throw new HttpsError("failed-precondition", "This match listing has expired. Refresh the match list and choose an available match.");
-    const bookingRef = db.collection("bookings").doc(bookingId);
-    const bookingSnap = await tx.get(bookingRef);
-    const booking = bookingSnap.data();
-    const start = booking?.startUtc?.toDate?.();
-    const end = booking?.endUtc?.toDate?.();
-    if (!booking || booking.matchId !== matchId || !["pending", "confirmed"].includes(String(booking.status))
+    // Runs, rides and games at outside venues have no court booking behind them.
+    const outside = ["communityActivity", "external"].includes(String(match.source));
+    if (!bookingId && !outside) throw new HttpsError("failed-precondition", "This match listing has expired. Refresh the match list and choose an available match.");
+    const bookingRef = bookingId ? db.collection("bookings").doc(bookingId) : null;
+    const booking = bookingRef ? (await tx.get(bookingRef)).data() : undefined;
+    const start = (booking ?? match).startUtc?.toDate?.();
+    const end = (booking ?? match).endUtc?.toDate?.();
+    if ((bookingRef && (!booking || booking.matchId !== matchId || !["pending", "confirmed"].includes(String(booking.status))))
       || !(start instanceof Date) || !(end instanceof Date) || start <= new Date()) {
       throw new HttpsError("failed-precondition", "The match booking is no longer available.");
     }
@@ -794,7 +804,7 @@ export const joinMatch = onCall(callableOptions, async (request) => {
     if (!Number.isInteger(capacity) || capacity < 2 || players.length >= capacity) {
       throw new HttpsError("resource-exhausted", "Match is full.");
     }
-    const bookingParticipants: string[] = booking.participants ?? [booking.userId];
+    const bookingParticipants: string[] = booking ? booking.participants ?? [booking.userId] : [];
     if (bookingParticipants.includes(uid)) {
       throw new HttpsError("already-exists", "You already joined this match.");
     }
@@ -818,13 +828,18 @@ export const joinMatch = onCall(callableOptions, async (request) => {
       playerNames: [...playerNames, user.displayName ?? "Player"],
       neededPlayers: Math.max(0, capacity - nextPlayers.length),
       status: nextPlayers.length >= capacity ? "full" : "open",
+      waitlist: FieldValue.arrayRemove(uid),
+      // Teams are picked again when the line-up changes.
+      teamA: FieldValue.delete(), teamB: FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    tx.update(bookingRef, {
-      participants: FieldValue.arrayUnion(uid),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-    tx.create(db.collection("notifications").doc(), {userId: match.hostId, type: "matchJoined", title: "A player joined your match", matchId, read: false, createdAt: FieldValue.serverTimestamp()});
+    if (bookingRef) {
+      tx.update(bookingRef, {
+        participants: FieldValue.arrayUnion(uid),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    tx.create(db.collection("notifications").doc(), {userId: match.hostId, type: "matchJoined", title: `${user.displayName ?? "A player"} joined your game`, body: String(match.title ?? ""), matchId, read: false, createdAt: FieldValue.serverTimestamp()});
   });
   return {ok: true};
 });
@@ -900,11 +915,11 @@ export const leaveMatch = onCall(callableOptions, async (request) => {
     const players: string[] = match.players ?? [];
     const index = players.indexOf(uid);
     if (index < 0) throw new HttpsError("failed-precondition", "You are not in this match.");
-    const bookingId = text(match.bookingId, "bookingId");
-    const bookingRef = db.collection("bookings").doc(bookingId);
-    const booking = (await tx.get(bookingRef)).data();
-    if (!booking || !["pending", "confirmed"].includes(String(booking.status))
-      || booking.startUtc?.toDate?.() <= new Date()) {
+    const bookingRef = match.bookingId ? db.collection("bookings").doc(String(match.bookingId)) : null;
+    const booking = bookingRef ? (await tx.get(bookingRef)).data() : undefined;
+    const start = (booking ?? match).startUtc?.toDate?.();
+    if ((bookingRef && (!booking || !["pending", "confirmed"].includes(String(booking.status))))
+      || !(start instanceof Date) || start <= new Date()) {
       throw new HttpsError("failed-precondition", "The match can no longer be left.");
     }
     const nextPlayers = players.filter(playerId => playerId !== uid);
@@ -914,12 +929,22 @@ export const leaveMatch = onCall(callableOptions, async (request) => {
       playerNames: playerNames.filter((_, playerIndex) => playerIndex !== index),
       neededPlayers: Math.max(0, Number(match.capacity ?? 0) - nextPlayers.length),
       status: "open",
+      teamA: FieldValue.delete(), teamB: FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    tx.update(bookingRef, {
-      participants: FieldValue.arrayRemove(uid),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+    if (bookingRef) {
+      tx.update(bookingRef, {
+        participants: FieldValue.arrayRemove(uid),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    }
+    // Everyone waiting hears about the free spot at once; the first to join gets it.
+    for (const waiting of (match.waitlist ?? []) as string[]) {
+      tx.create(db.collection("notifications").doc(), {
+        userId: waiting, type: "spotOpened", title: "A spot just opened", body: String(match.title ?? ""),
+        matchId, read: false, createdAt: FieldValue.serverTimestamp(),
+      });
+    }
     tx.create(db.collection("notifications").doc(), {
       userId: match.hostId,
       type: "matchLeft",
@@ -1082,6 +1107,35 @@ export const settleBookingCommission = onCall(callableOptions, async (request) =
   return {ok: true};
 });
 
+/** Extra choices a host can make for a game: who it is for and who is missing. */
+function gameOptions(data: Record<string, unknown> | undefined, host: FirebaseFirestore.DocumentData) {
+  const audience = ["women", "mixed"].includes(String(data?.audience)) ? String(data?.audience) : "everyone";
+  if (!audienceAllows(audience, host.gender)) {
+    throw new HttpsError("failed-precondition", "Only women can host a women-only game. Set this in your profile first.");
+  }
+  const lookingFor = typeof data?.lookingFor === "string" ? data.lookingFor.trim().slice(0, 40) : "";
+  return {
+    audience, lookingFor, waitlist: [] as string[],
+    hostReliability: Number(host.reliability ?? 100),
+  };
+}
+
+/** Tells the players of an earlier game that the host is playing again. */
+async function inviteFormerPlayers(rematchOf: unknown, hostId: string, hostName: string, matchId: string, title: string) {
+  if (typeof rematchOf !== "string" || !rematchOf.trim()) return;
+  const former = (await db.collection("matches").doc(rematchOf.trim()).get()).data();
+  const players: string[] = former?.players ?? [];
+  if (!former || !players.includes(hostId)) return;
+  const batch = db.batch();
+  for (const userId of players.filter(id => id !== hostId).slice(0, 30)) {
+    batch.create(db.collection("notifications").doc(), {
+      userId, type: "rematch", title: `${hostName} is playing again`, body: title,
+      matchId, read: false, createdAt: FieldValue.serverTimestamp(),
+    });
+  }
+  await batch.commit();
+}
+
 export const createMatch = onCall(callableOptions, async (request) => {
   const uid = requireAuth(request);
   const user = await profile(uid);
@@ -1098,6 +1152,7 @@ export const createMatch = onCall(callableOptions, async (request) => {
     throw new HttpsError("invalid-argument", "Match start time must use a 30-minute boundary.");
   }
   if (title.length > 100) throw new HttpsError("invalid-argument", "Match title is too long.");
+  const options = gameOptions(request.data, user);
   const end = new Date(start.getTime() + 60 * 60 * 1000);
   const ref = db.collection("matches").doc();
   const bookingRef = db.collection("bookings").doc();
@@ -1141,7 +1196,7 @@ export const createMatch = onCall(callableOptions, async (request) => {
     }
     validateCourtBlocks(court, start, end);
     validateCourtHours(court, start, end);
-    const price = bookingTotal(court, 60);
+    const price = bookingTotal(court, 60, undefined, start);
     const settlement = calculateSettlement(
       price.totalMinor,
       commissionBpsFor(court, academy, platformSnap.data() ?? {}),
@@ -1175,6 +1230,7 @@ export const createMatch = onCall(callableOptions, async (request) => {
       ranked: request.data?.type === "Competitive", status: "open", capacity,
       currency: court.currency ?? "JOD", totalMinor: price.totalMinor,
       players: [uid], playerNames: [user.displayName ?? "Player"], neededPlayers: capacity - 1,
+      ...options,
       latitude: typeof court.latitude === "number" ? court.latitude : null,
       longitude: typeof court.longitude === "number" ? court.longitude : null,
       createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
@@ -1185,6 +1241,7 @@ export const createMatch = onCall(callableOptions, async (request) => {
       createdAt: FieldValue.serverTimestamp(),
     });
   });
+  await inviteFormerPlayers(request.data?.rematchOf, uid, String(user.displayName ?? "A player"), ref.id, title);
   return {matchId: ref.id, bookingId: bookingRef.id};
 });
 
@@ -1245,8 +1302,10 @@ export const createExternalMatch = onCall(callableOptions, async (request) => {
     ? longitude
     : null;
   const matchRef = db.collection("matches").doc();
+  const options = gameOptions(request.data, user);
   await db.runTransaction(async (tx) => {
     tx.create(matchRef, {
+      ...options,
       hostId: uid,
       hostName: user.displayName ?? "Player",
       title,
@@ -1582,6 +1641,46 @@ export const notifyBookingCreated = onDocumentCreated("bookings/{bookingId}", as
   await batch.commit();
 });
 
+/** Sends to every phone of a user and forgets the ones that no longer exist. */
+async function pushToUser(userId: string, title: string, body: string, data: Record<string, string>, preference: string) {
+  const userRef = db.collection("users").doc(userId);
+  const user = (await userRef.get()).data();
+  if (!user || user.suspended === true || user.notificationPreferences?.[preference] === false) return;
+  const tokens = [...new Set<string>(user.fcmTokens ?? [])].filter(Boolean).slice(0, 500);
+  if (!tokens.length) return;
+  const response = await getMessaging().sendEachForMulticast({
+    tokens, notification: {title: user.language === "ar" ? arabicTitle(title) : title, body}, data,
+    apns: {payload: {aps: {sound: "default"}}},
+  });
+  const dead = response.responses.flatMap((result, index) => [
+    "messaging/registration-token-not-registered", "messaging/invalid-registration-token",
+  ].includes(result.error?.code ?? "") ? [tokens[index]] : []);
+  if (dead.length) await userRef.update({fcmTokens: FieldValue.arrayRemove(...dead)});
+}
+
+/** Every alert inside the app also reaches the phone. Reminders already send their own. */
+export const pushNotification = onDocumentCreated("notifications/{notificationId}", async (event) => {
+  const alert = event.data?.data();
+  if (!alert || typeof alert.userId !== "string" || alert.type === "bookingReminder") return;
+  const type = String(alert.type ?? "update");
+  const preference = /^(match|spot|rematch|score|friend)/.test(type) ? "matchInvites"
+    : /booking/i.test(type) ? "bookingReminders" : "systemUpdates";
+  await pushToUser(alert.userId, String(alert.title ?? "PlayUp"), String(alert.body ?? ""), {
+    type,
+    ...(alert.matchId ? {matchId: String(alert.matchId)} : {}),
+    ...(alert.bookingId ? {bookingId: String(alert.bookingId)} : {}),
+  }, preference);
+});
+
+export const pushMatchMessage = onDocumentCreated("matches/{matchId}/messages/{messageId}", async (event) => {
+  const message = event.data?.data();
+  const match = (await db.collection("matches").doc(event.params.matchId).get()).data();
+  if (!message || !match) return;
+  await Promise.all(((match.players ?? []) as string[]).filter(id => id !== message.userId).map(id =>
+    pushToUser(id, String(match.title ?? "Game chat"), `${message.displayName}: ${String(message.body ?? "").slice(0, 120)}`,
+      {type: "matchMessage", matchId: event.params.matchId}, "matchInvites")));
+});
+
 export const sendBookingReminders = onSchedule("every 15 minutes", async () => {
   const now = Date.now();
   const windowStart = new Date(now + 45 * 60_000);
@@ -1596,13 +1695,19 @@ export const sendBookingReminders = onSchedule("every 15 minutes", async () => {
     if (!["pending", "confirmed"].includes(booking.status)) continue;
     const participants = Array.from(new Set<string>(booking.participants ?? [booking.userId])).filter(Boolean);
     const start = (booking.startUtc as Timestamp).toDate();
-    const title = "Booking starts soon";
-    const body = `${booking.courtName ?? "Your court"} starts at ${start.toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"})}`;
+    const words = (ar: boolean) => {
+      // The server clock is not Amman's, so the time zone has to be named.
+      const at = start.toLocaleTimeString(ar ? "ar-JO-u-nu-latn" : "en-US", {hour: "numeric", minute: "2-digit", timeZone: "Asia/Amman"});
+      return ar
+        ? {title: "حجزك قرّب", body: `${booking.courtName ?? "ملعبك"} الساعة ${at}`}
+        : {title: "Booking starts soon", body: `${booking.courtName ?? "Your court"} starts at ${at}`};
+    };
 
     await Promise.all(participants.map(async (userId) => {
       const userRef = db.collection("users").doc(userId);
       const user = (await userRef.get()).data();
       if (!user || user.notificationPreferences?.bookingReminders === false) return;
+      const {title, body} = words(user.language === "ar");
       const reminderRef = db.collection("notifications").doc(`${bookingDoc.id}_${userId}_60m`);
       const created = await db.runTransaction(async (tx) => {
         const existing = await tx.get(reminderRef);
@@ -1716,33 +1821,72 @@ export const expirePendingBookings = onSchedule("every 5 minutes", async () => {
   await writer.close();
 });
 
+/** A game can be scored from its start time, by someone who played in it. */
+function requireScorable(match: FirebaseFirestore.DocumentData | undefined, uid: string): FirebaseFirestore.DocumentData {
+  if (!match) throw new HttpsError("not-found", "Match not found.");
+  if (!(match.players ?? []).includes(uid)) {
+    throw new HttpsError("permission-denied", "Only players in this game can do that.");
+  }
+  if (match.status === "cancelled") throw new HttpsError("failed-precondition", "This game was cancelled.");
+  const start = match.startUtc?.toDate?.();
+  if (!(start instanceof Date) || start > new Date()) {
+    throw new HttpsError("failed-precondition", "You can add the score once the game has started.");
+  }
+  return match;
+}
+
+export const setMatchTeams = onCall(callableOptions, async (request) => {
+  const uid = requireAuth(request);
+  await profile(uid);
+  const ref = db.collection("matches").doc(text(request.data?.matchId, "matchId"));
+  const ids = (value: unknown): string[] => Array.isArray(value) ? value.map(String) : [];
+  const teamA = ids(request.data?.teamA), teamB = ids(request.data?.teamB);
+  await db.runTransaction(async (tx) => {
+    const match = (await tx.get(ref)).data();
+    if (!match || match.hostId !== uid) throw new HttpsError("permission-denied", "Only the host can pick the teams.");
+    if (["pendingConfirmation", "confirmed"].includes(String(match.scoreStatus)) || match.status === "cancelled") {
+      throw new HttpsError("failed-precondition", "The teams can no longer be changed.");
+    }
+    if (!isFairSplit(match.players ?? [], teamA, teamB)) {
+      throw new HttpsError("invalid-argument", "Put every player in one team, with even numbers.");
+    }
+    tx.update(ref, {teamA, teamB, updatedAt: FieldValue.serverTimestamp()});
+  });
+  return {ok: true};
+});
+
 export const submitMatchScore = onCall(callableOptions, async (request) => {
   const uid = requireAuth(request);
   await profile(uid);
   const matchId = text(request.data?.matchId, "matchId");
-  const teamAScore = Number(request.data?.teamAScore ?? 0);
-  const teamBScore = Number(request.data?.teamBScore ?? 0);
-  const sets = Array.isArray(request.data?.sets) ? request.data.sets.map(String) : [];
+  const teamAScore = Number(request.data?.teamAScore);
+  const teamBScore = Number(request.data?.teamBScore);
+  if (![teamAScore, teamBScore].every(score => Number.isInteger(score) && score >= 0 && score <= 300)) {
+    throw new HttpsError("invalid-argument", "Enter both scores as whole numbers.");
+  }
+  const sets = Array.isArray(request.data?.sets) ? request.data.sets.map(String).slice(0, 7) : [];
   const ref = db.collection("matches").doc(matchId);
   await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const match = snap.data();
-    if (!match) throw new HttpsError("not-found", "Match not found.");
-    const players: string[] = match.players ?? [];
-    if (match.hostId !== uid && !players.includes(uid)) {
-      throw new HttpsError("permission-denied", "You must be a match participant to submit scores.");
-    }
-    if (match.status === "cancelled") {
-      throw new HttpsError("failed-precondition", "Cannot score a cancelled match.");
+    const match = requireScorable((await tx.get(ref)).data(), uid);
+    if (match.scoreStatus === "confirmed") throw new HttpsError("failed-precondition", "This result is already confirmed.");
+    const teamA: string[] = match.teamA ?? [], teamB: string[] = match.teamB ?? [];
+    if (!isFairSplit(match.players ?? [], teamA, teamB)) {
+      throw new HttpsError("failed-precondition", "Pick the two teams before adding the score.");
     }
     tx.update(ref, {
-      score: { teamAScore, teamBScore, sets },
+      score: {teamAScore, teamBScore, sets},
       scoreSubmittedBy: uid,
       scoreStatus: "pendingConfirmation",
       updatedAt: FieldValue.serverTimestamp(),
     });
+    for (const userId of teamA.includes(uid) ? teamB : teamA) {
+      tx.create(db.collection("notifications").doc(), {
+        userId, type: "scoreToConfirm", title: "Confirm the score", body: `${match.title ?? "Your game"}: ${teamAScore} - ${teamBScore}`,
+        matchId, read: false, createdAt: FieldValue.serverTimestamp(),
+      });
+    }
   });
-  return { success: true };
+  return {success: true};
 });
 
 export const confirmMatchScore = onCall(callableOptions, async (request) => {
@@ -1752,65 +1896,139 @@ export const confirmMatchScore = onCall(callableOptions, async (request) => {
   const accept = request.data?.accept === true;
   const ref = db.collection("matches").doc(matchId);
   await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const match = snap.data();
-    if (!match) throw new HttpsError("not-found", "Match not found.");
+    const match = requireScorable((await tx.get(ref)).data(), uid);
     if (match.scoreStatus !== "pendingConfirmation") {
-      throw new HttpsError("failed-precondition", "No score is currently pending confirmation.");
+      throw new HttpsError("failed-precondition", "No score is waiting to be confirmed.");
     }
-    if (match.scoreSubmittedBy === uid) {
-      throw new HttpsError("failed-precondition", "An opponent or other participant must confirm the score.");
-    }
-    const players: string[] = match.players ?? [];
-    if (match.hostId !== uid && !players.includes(uid)) {
-      throw new HttpsError("permission-denied", "Only participants can confirm scores.");
+    const teamA: string[] = match.teamA ?? [], teamB: string[] = match.teamB ?? [];
+    const submitter = String(match.scoreSubmittedBy);
+    // The other team must agree, so nobody can report and approve their own win.
+    if (teamA.includes(submitter) === teamA.includes(uid)) {
+      throw new HttpsError("failed-precondition", "A player from the other team must confirm the score.");
     }
     if (!accept) {
-      tx.update(ref, {
-        scoreStatus: "disputed",
-        scoreDisputedBy: uid,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      tx.update(ref, {scoreStatus: "disputed", scoreDisputedBy: uid, updatedAt: FieldValue.serverTimestamp()});
       return;
     }
-    const score = match.score ?? {};
-    const teamAScore = Number(score.teamAScore ?? 0);
-    const teamBScore = Number(score.teamBScore ?? 0);
-    const teamAWon = teamAScore >= teamBScore;
-
-    tx.update(ref, {
-      scoreStatus: "confirmed",
-      scoreConfirmedBy: uid,
-      status: "completed",
-      completedAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
-    });
-
-    const hostId = match.hostId;
-    if (hostId) {
-      const hostRef = db.collection("users").doc(hostId);
-      const hostSnap = await tx.get(hostRef);
-      const hostData = hostSnap.data();
-      if (hostData) {
-        const currentRating = Number(hostData.rating ?? 0);
-        const { aDelta } = calculateRatingDelta(currentRating, 2.5, teamAWon);
-        const newRating = Math.max(1.0, Math.min(7.0, Number((currentRating > 0 ? currentRating + aDelta : (teamAWon ? 3.0 : 2.5)).toFixed(2))));
-        const won = teamAWon;
-        const currentMatches = Number(hostData.matches ?? 0) + 1;
-        const currentWins = Math.round((Number(hostData.winRate ?? 0) / 100) * (currentMatches - 1)) + (won ? 1 : 0);
-        const newWinRate = Math.round((currentWins / currentMatches) * 100);
-        tx.update(hostRef, {
-          rating: newRating,
-          xp: FieldValue.increment(won ? 150 : 75),
-          points: FieldValue.increment(won ? 40 : 20),
-          matches: currentMatches,
-          winRate: newWinRate,
-          updatedAt: FieldValue.serverTimestamp(),
+    const teamAScore = Number(match.score?.teamAScore ?? 0), teamBScore = Number(match.score?.teamBScore ?? 0);
+    const sport = String(match.sport ?? "Sport");
+    // Firestore needs every read to happen before the first write.
+    const snaps = await tx.getAll(...[...teamA, ...teamB].map(id => db.collection("users").doc(id)));
+    const users = new Map(snaps.filter(snap => snap.exists).map(snap => [snap.id, snap.data()!]));
+    const ratingOf = (id: string) => Number(users.get(id)?.ratings?.[sport] ?? users.get(id)?.rating ?? 0);
+    const rated = match.ranked === true
+      ? rateTeams(teamA.map(id => ({id, rating: ratingOf(id)})), teamB.map(id => ({id, rating: ratingOf(id)})), teamAScore, teamBScore)
+      : {};
+    const outcomeA = matchOutcome(teamAScore, teamBScore);
+    for (const [id, user] of users) {
+      const outcome = teamA.includes(id) ? outcomeA : 1 - outcomeA;
+      const played = Number(user.matchesScored ?? 0) + 1;
+      const wins = Number(user.wins ?? 0) + (outcome === 1 ? 1 : 0);
+      const points = outcome === 1 ? 40 : 20;
+      const change = rated[id];
+      const userRef = db.collection("users").doc(id);
+      tx.update(userRef, {
+        ...(change ? {ratings: {...(user.ratings ?? {}), [sport]: change.rating}, rating: change.rating} : {}),
+        matchesScored: played, wins, winRate: Math.round(wins / played * 100),
+        points: FieldValue.increment(points), xp: FieldValue.increment(outcome === 1 ? 150 : 75),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      tx.create(userRef.collection("pointsLedger").doc(), {
+        type: "matchScored", description: `Result at ${match.courtName ?? "your game"}`, delta: points,
+        matchId, createdAt: FieldValue.serverTimestamp(),
+      });
+      if (id !== uid) {
+        tx.create(db.collection("notifications").doc(), {
+          userId: id, type: "scoreConfirmed", title: "Result confirmed", body: `${match.title ?? "Your game"}: ${teamAScore} - ${teamBScore}`,
+          matchId, read: false, createdAt: FieldValue.serverTimestamp(),
         });
       }
     }
+    tx.update(ref, {
+      scoreStatus: "confirmed", scoreConfirmedBy: uid,
+      ratingChanges: Object.fromEntries(Object.entries(rated).map(([id, change]) => [id, change.delta])),
+      // The venue still completes a booked game, so that its payment is recorded.
+      ...(match.bookingId ? {} : {status: "completed", completedAt: FieldValue.serverTimestamp()}),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
   });
-  return { success: true };
+  return {success: true};
+});
+
+export const voteMvp = onCall(callableOptions, async (request) => {
+  const uid = requireAuth(request);
+  await profile(uid);
+  const matchId = text(request.data?.matchId, "matchId");
+  const playerId = text(request.data?.playerId, "playerId");
+  if (playerId === uid) throw new HttpsError("invalid-argument", "Vote for another player.");
+  const ref = db.collection("matches").doc(matchId);
+  await db.runTransaction(async (tx) => {
+    const match = requireScorable((await tx.get(ref)).data(), uid);
+    if (!(match.players ?? []).includes(playerId)) throw new HttpsError("invalid-argument", "Choose a player from this game.");
+    if (match.mvpVotes?.[uid]) throw new HttpsError("already-exists", "You already voted.");
+    tx.update(ref, {[`mvpVotes.${uid}`]: playerId, updatedAt: FieldValue.serverTimestamp()});
+    tx.update(db.collection("users").doc(playerId), {mvpCount: FieldValue.increment(1), updatedAt: FieldValue.serverTimestamp()});
+  });
+  return {ok: true};
+});
+
+export const setWaitlist = onCall(callableOptions, async (request) => {
+  const uid = requireAuth(request);
+  const user = await profile(uid);
+  const waiting = request.data?.waiting === true;
+  const ref = db.collection("matches").doc(text(request.data?.matchId, "matchId"));
+  await db.runTransaction(async (tx) => {
+    const match = (await tx.get(ref)).data();
+    if (!match || !["open", "full"].includes(String(match.status)) || match.startUtc?.toDate?.() <= new Date()) {
+      throw new HttpsError("failed-precondition", "This game is no longer open.");
+    }
+    if (waiting && (match.players ?? []).includes(uid)) throw new HttpsError("already-exists", "You are already playing.");
+    if (waiting && !audienceAllows(match.audience, user.gender)) throw new HttpsError("permission-denied", "This game is for women only.");
+    if (waiting && (match.waitlist ?? []).length >= 30) throw new HttpsError("resource-exhausted", "The waiting list is full.");
+    tx.update(ref, {
+      waitlist: waiting ? FieldValue.arrayUnion(uid) : FieldValue.arrayRemove(uid),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return {ok: true};
+});
+
+/** A player says they sent a CliQ transfer. It stays unpaid until the venue confirms it. */
+export const reportCliqTransfer = onCall(callableOptions, async (request) => {
+  const uid = requireAuth(request);
+  await profile(uid);
+  const ref = db.collection("bookings").doc(text(request.data?.bookingId, "bookingId"));
+  const reference = typeof request.data?.reference === "string" ? request.data.reference.trim().slice(0, 40) : "";
+  await db.runTransaction(async (tx) => {
+    const booking = (await tx.get(ref)).data();
+    if (!booking || booking.userId !== uid) throw new HttpsError("permission-denied", "Only the person who booked can do that.");
+    if (booking.paymentStatus === "collected") throw new HttpsError("already-exists", "This booking is already paid.");
+    if (!bookingIsActive(booking)) throw new HttpsError("failed-precondition", "This booking is no longer active.");
+    tx.update(ref, {cliqReport: {reference, by: uid, at: Timestamp.now()}, updatedAt: FieldValue.serverTimestamp()});
+  });
+  return {ok: true};
+});
+
+/** The host cancels a run, ride or outside game, which has no booking to cancel. */
+export const cancelOutsideMatch = onCall(callableOptions, async (request) => {
+  const uid = requireAuth(request);
+  await profile(uid);
+  const matchId = text(request.data?.matchId, "matchId");
+  const ref = db.collection("matches").doc(matchId);
+  await db.runTransaction(async (tx) => {
+    const match = (await tx.get(ref)).data();
+    if (!match || match.hostId !== uid) throw new HttpsError("permission-denied", "Only the host can cancel this game.");
+    if (match.bookingId) throw new HttpsError("failed-precondition", "Cancel the court booking instead.");
+    if (!["open", "full"].includes(String(match.status))) throw new HttpsError("failed-precondition", "This game can no longer be cancelled.");
+    tx.update(ref, {status: "cancelled", cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
+    for (const userId of (match.players ?? []).filter((id: string) => id !== uid)) {
+      tx.create(db.collection("notifications").doc(), {
+        userId, type: "matchCancelled", title: "Your game was cancelled", body: String(match.title ?? ""),
+        matchId, read: false, createdAt: FieldValue.serverTimestamp(),
+      });
+    }
+  });
+  return {ok: true};
 });
 
 export const updateCashSplitStatus = onCall(callableOptions, async (request) => {

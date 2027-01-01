@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'ui.dart';
 import 'package:intl/intl.dart';
 
 import 'catalog.dart';
@@ -34,9 +34,11 @@ class _MultiCourtTimelineScreenState extends State<MultiCourtTimelineScreen> {
   Future<void> _fetchAvailability() async {
     setState(() => _loadingAvailability = true);
     final now = DateTime.now();
-    final day = DateTime(now.year, now.month, now.day).add(
-      Duration(days: _dayIndex),
-    );
+    final day = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(Duration(days: _dayIndex));
     final rangeStart = DateTime(day.year, day.month, day.day, 6).toUtc();
     final rangeEnd = DateTime(day.year, day.month, day.day, 24).toUtc();
 
@@ -70,9 +72,11 @@ class _MultiCourtTimelineScreenState extends State<MultiCourtTimelineScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final now = DateTime.now();
-    final selectedDay = DateTime(now.year, now.month, now.day).add(
-      Duration(days: _dayIndex),
-    );
+    final selectedDay = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(Duration(days: _dayIndex));
 
     return Scaffold(
       body: SafeArea(
@@ -159,9 +163,7 @@ class _MultiCourtTimelineScreenState extends State<MultiCourtTimelineScreen> {
                           Text(
                             DateFormat('d MMM').format(day),
                             style: TextStyle(
-                              color: selected
-                                  ? Colors.white
-                                  : scheme.onSurface,
+                              color: selected ? Colors.white : scheme.onSurface,
                               fontSize: 14,
                               fontWeight: FontWeight.w900,
                             ),
@@ -418,7 +420,9 @@ class _MultiCourtTimelineScreenState extends State<MultiCourtTimelineScreen> {
                 fontSize: 12,
                 fontWeight: FontWeight.w900,
                 color: canBook
-                    ? (isPeak ? const Color(0xFFB8860B) : const Color(0xFF15803D))
+                    ? (isPeak
+                          ? const Color(0xFFB8860B)
+                          : const Color(0xFF15803D))
                     : scheme.onSurfaceVariant.withValues(alpha: 0.7),
               ),
             ),

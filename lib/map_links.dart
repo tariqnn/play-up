@@ -10,9 +10,10 @@ abstract final class MapLinks {
       return '$latitude,$longitude';
     }
 
-    final place = [name.trim(), address.trim()]
-        .where((part) => part.isNotEmpty)
-        .join(', ');
+    final place = [
+      name.trim(),
+      address.trim(),
+    ].where((part) => part.isNotEmpty).join(', ');
     return place.isEmpty ? null : place;
   }
 

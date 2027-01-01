@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/cupertino.dart' hide Text;
 
 import 'main.dart';
 import 'location_service.dart';
@@ -309,7 +309,8 @@ String _courtPrice(Map<String, dynamic> d) {
   if (explicit.isNotEmpty) return explicit;
   final currency = (d['currency'] ?? 'JOD').toString();
   final minor = (d['basePriceMinor'] as num?)?.toInt() ?? 0;
-  return '$currency ${(minor / 100).toStringAsFixed(2)} / hr';
+  final amount = (minor / 100).toStringAsFixed(minor % 100 == 0 ? 0 : 2);
+  return '$currency $amount / hr';
 }
 
 Academy _academyFrom(String id, Map<String, dynamic> d) => Academy(

@@ -30,6 +30,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -42,7 +44,7 @@ dependencies:
   google_sign_in: ^7.2.0
   sign_in_with_apple: ^8.1.0
   shared_preferences: ^2.5.5
-  intl: ^0.20.3
+  intl: ^0.20.2
   uuid: ^4.5.3
   cached_network_image: ^3.4.1
   shimmer: ^3.0.0
@@ -102,6 +104,40 @@ flutter:
     - assets/images/
     - assets/images/sports/
     - assets/images/infinity_sports/
+
+  fonts:
+    - family: Display
+      fonts:
+        - asset: assets/fonts/alexandria-600.ttf
+          weight: 600
+        - asset: assets/fonts/alexandria-700.ttf
+          weight: 700
+        - asset: assets/fonts/alexandria-800.ttf
+          weight: 800
+    - family: Body
+      fonts:
+        - asset: assets/fonts/manrope-400.ttf
+          weight: 400
+        - asset: assets/fonts/manrope-500.ttf
+          weight: 500
+        - asset: assets/fonts/manrope-600.ttf
+          weight: 600
+        - asset: assets/fonts/manrope-700.ttf
+          weight: 700
+        - asset: assets/fonts/manrope-800.ttf
+          weight: 800
+    - family: BodyArabic
+      fonts:
+        - asset: assets/fonts/noto-arabic-400.ttf
+          weight: 400
+        - asset: assets/fonts/noto-arabic-500.ttf
+          weight: 500
+        - asset: assets/fonts/noto-arabic-600.ttf
+          weight: 600
+        - asset: assets/fonts/noto-arabic-700.ttf
+          weight: 700
+        - asset: assets/fonts/noto-arabic-800.ttf
+          weight: 800
 
   # To add assets to your application, add an assets section, like this:
   # assets:

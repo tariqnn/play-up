@@ -1,10 +1,9 @@
-import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
@@ -12,7 +11,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'main.dart';
-import 'more_screens.dart';
 import 'location_service.dart';
 import 'catalog.dart';
 import 'academy_service.dart';
@@ -107,7 +105,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               child: CardBox(
                 borderColor: AppColors.purple,
                 child: Row(
-                  children: const [
+                  children: [
                     Icon(
                       CupertinoIcons.location_circle_fill,
                       color: AppColors.purple,
@@ -152,7 +150,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                         : AppColors.line,
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           CupertinoIcons.location,
                           color: AppColors.muted,
                           size: 18,
@@ -165,7 +163,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                           ),
                         ),
                         if (_selected == area)
-                          const Icon(
+                          Icon(
                             CupertinoIcons.checkmark_circle_fill,
                             color: AppColors.purple,
                             size: 20,
@@ -198,87 +196,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       ),
     );
   }
-}
-
-/// Decorative stylized map with a grid and a center pin.
-class MapPreview extends StatelessWidget {
-  const MapPreview({super.key, this.height = 200, this.pins = 1});
-
-  final double height;
-  final int pins;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: Container(
-        height: height,
-        color: const Color(0xFFE9EEF4),
-        child: CustomPaint(
-          painter: _MapPainter(),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: const [
-                Icon(
-                  CupertinoIcons.placemark_fill,
-                  color: AppColors.purple,
-                  size: 38,
-                ),
-                SizedBox(height: 2),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MapPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final road = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 6;
-    final thinRoad = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 3;
-    final block = Paint()..color = const Color(0xFFDCE3EC);
-
-    // Blocks
-    final rng = math.Random(7);
-    for (var i = 0; i < 12; i++) {
-      final x = rng.nextDouble() * size.width;
-      final y = rng.nextDouble() * size.height;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, y, 34, 26),
-          const Radius.circular(4),
-        ),
-        block,
-      );
-    }
-    // Roads
-    canvas.drawLine(
-      Offset(0, size.height * .4),
-      Offset(size.width, size.height * .55),
-      road,
-    );
-    canvas.drawLine(
-      Offset(size.width * .3, 0),
-      Offset(size.width * .45, size.height),
-      road,
-    );
-    canvas.drawLine(
-      Offset(size.width * .7, 0),
-      Offset(size.width * .6, size.height),
-      thinRoad,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class MapViewScreen extends StatefulWidget {
@@ -371,7 +288,7 @@ class _MapViewScreenState extends State<MapViewScreen> {
                                           CourtDetailsScreen(court: court),
                                     ),
                                   ),
-                                  child: const Icon(
+                                  child: Icon(
                                     CupertinoIcons.placemark_fill,
                                     color: AppColors.purple,
                                     size: 42,
@@ -507,178 +424,6 @@ class _MapViewScreenState extends State<MapViewScreen> {
 // Search results
 // ---------------------------------------------------------------------------
 
-class SearchResultsScreen extends StatefulWidget {
-  const SearchResultsScreen({super.key});
-
-  @override
-  State<SearchResultsScreen> createState() => _SearchResultsScreenState();
-}
-
-class _SearchResultsScreenState extends State<SearchResultsScreen> {
-  final _search = TextEditingController();
-  String _sort = 'Recommended';
-  static const _sorts = [
-    'Recommended',
-    'Nearest',
-    'Cheapest',
-    'Top rated',
-    'Available now',
-  ];
-
-  Future<void> _useCurrentLocation() async {
-    try {
-      await LocationService.instance.useCurrentLocation();
-      if (mounted) setState(() {});
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('$error')));
-    }
-  }
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: AppScrollPage(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleIconButton(
-                  icon: CupertinoIcons.arrow_left,
-                  onTap: () => Navigator.of(context).pop(),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: AppTextField(
-                    controller: _search,
-                    label: 'Search courts or academies',
-                    icon: CupertinoIcons.search,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            ValueListenableBuilder<AppLocation?>(
-              valueListenable: LocationService.instance.current,
-              builder: (context, location, _) => CardBox(
-                child: Row(
-                  children: [
-                    const Icon(
-                      CupertinoIcons.location_solid,
-                      color: AppColors.green,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            location?.label ?? 'Location not set',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          Text(
-                            'Distances are direct; directions open the road route.',
-                            style: TextStyle(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    TextButton(
-                      onPressed: _useCurrentLocation,
-                      child: const Text('Update'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 48,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _sorts.length,
-                separatorBuilder: (context, index) => const SizedBox(width: 8),
-                itemBuilder: (context, index) => SelectablePill(
-                  label: _sorts[index],
-                  selected: _sort == _sorts[index],
-                  onTap: () => setState(() => _sort = _sorts[index]),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            StreamBuilder<List<Court>>(
-              stream: CatalogService.instance.courts(),
-              builder: (context, snapshot) {
-                final results = CatalogService.instance.nearbyCourts(
-                  snapshot.data ?? const <Court>[],
-                  LocationService.instance.current.value,
-                  query: _search.text,
-                  radiusKm: null,
-                );
-                if (_sort == 'Cheapest') {
-                  results.sort(
-                    (a, b) => a.basePriceMinor.compareTo(b.basePriceMinor),
-                  );
-                } else if (_sort == 'Top rated') {
-                  results.sort((a, b) => b.rating.compareTo(a.rating));
-                } else if (_sort == 'Available now') {
-                  results.removeWhere(
-                    (court) => !court.isOpenAt(DateTime.now()),
-                  );
-                }
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (results.isEmpty) {
-                  return const CardBox(
-                    child: Text('No courts match this search.'),
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${results.length} courts • sorted by $_sort',
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    for (final court in results)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: CourtListCard(court: court),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Firebase password reset
 // ---------------------------------------------------------------------------
@@ -788,7 +533,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Enter the email linked to your account and we will send a secure reset link.',
               style: TextStyle(color: AppColors.muted, height: 1.4),
             ),
@@ -808,221 +553,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               label: _sending ? 'Sending...' : 'Send Reset Link',
               onPressed: _sending ? () {} : _send,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class OtpVerificationScreen extends StatefulWidget {
-  const OtpVerificationScreen({super.key, required this.email});
-
-  final String email;
-
-  @override
-  State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
-}
-
-class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
-  final List<TextEditingController> _controllers = List.generate(
-    4,
-    (_) => TextEditingController(),
-  );
-  final List<FocusNode> _nodes = List.generate(4, (_) => FocusNode());
-
-  @override
-  void dispose() {
-    for (final c in _controllers) {
-      c.dispose();
-    }
-    for (final n in _nodes) {
-      n.dispose();
-    }
-    super.dispose();
-  }
-
-  bool get _complete => _controllers.every((c) => c.text.isNotEmpty);
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: AppScrollPage(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PageTopBar(
-              title: 'Verify',
-              onBack: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(height: 16),
-            const AuthHeroBanner(caption: 'Verify it\'s you'),
-            const SizedBox(height: 20),
-            const Text(
-              'Enter the code',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'We sent a 4-digit code to ${widget.email}.',
-              style: const TextStyle(color: AppColors.muted, height: 1.4),
-            ),
-            const SizedBox(height: 26),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                for (var i = 0; i < 4; i++)
-                  SizedBox(
-                    width: 64,
-                    height: 68,
-                    child: TextField(
-                      controller: _controllers[i],
-                      focusNode: _nodes[i],
-                      autofocus: i == 0,
-                      textAlign: TextAlign.center,
-                      keyboardType: TextInputType.number,
-                      maxLength: 1,
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
-                      ),
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: InputDecoration(
-                        counterText: '',
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(18),
-                          borderSide: const BorderSide(color: AppColors.line),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(18),
-                          borderSide: const BorderSide(
-                            color: AppColors.purple,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      onChanged: (value) {
-                        if (value.isNotEmpty && i < 3) {
-                          _nodes[i + 1].requestFocus();
-                        } else if (value.isEmpty && i > 0) {
-                          _nodes[i - 1].requestFocus();
-                        }
-                        setState(() {});
-                      },
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Center(
-              child: TextButton(
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('A new code was sent.')),
-                ),
-                child: const Text('Resend code'),
-              ),
-            ),
-            const SizedBox(height: 10),
-            PrimaryButton(
-              label: 'Verify',
-              onPressed: _complete
-                  ? () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const ResetPasswordScreen(),
-                      ),
-                    )
-                  : () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Enter the full 4-digit code.'),
-                      ),
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key});
-
-  @override
-  State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
-}
-
-class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
-  final _password = TextEditingController();
-  final _confirm = TextEditingController();
-  String? _error;
-
-  @override
-  void dispose() {
-    _password.dispose();
-    _confirm.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (_password.text.length < 6) {
-      setState(() => _error = 'Password must be at least 6 characters.');
-      return;
-    }
-    if (_password.text != _confirm.text) {
-      setState(() => _error = 'Passwords do not match.');
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Password updated. Please sign in.')),
-    );
-    Navigator.of(context).popUntil((route) => route.isFirst);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: AppScrollPage(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PageTopBar(
-              title: 'New Password',
-              onBack: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(height: 16),
-            const AuthHeroBanner(caption: 'Almost there'),
-            const SizedBox(height: 20),
-            const Text(
-              'Create a new password',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Your new password must be different from previous passwords.',
-              style: TextStyle(color: AppColors.muted, height: 1.4),
-            ),
-            const SizedBox(height: 22),
-            AppTextField(
-              controller: _password,
-              label: 'New password',
-              icon: CupertinoIcons.lock,
-              obscureText: true,
-            ),
-            const SizedBox(height: 12),
-            AppTextField(
-              controller: _confirm,
-              label: 'Confirm password',
-              icon: CupertinoIcons.lock_shield,
-              obscureText: true,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              ErrorBanner(message: _error!),
-            ],
-            const SizedBox(height: 22),
-            PrimaryButton(label: 'Update Password', onPressed: _submit),
           ],
         ),
       ),
@@ -1123,7 +653,7 @@ class _OffersManagementScreenState extends State<OffersManagementScreen> {
                                     ),
                                     Text(
                                       '${offer.data()['pointsCost'] ?? offer.data()['points'] ?? 0} pts · ${offer.data()['active'] == false ? 'Inactive' : 'Active'}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: AppColors.muted,
                                         fontSize: 12,
                                       ),
@@ -1318,7 +848,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                         child: CardBox(
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 CupertinoIcons.rosette,
                                 color: AppColors.purple,
                                 size: 34,
@@ -1338,7 +868,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                                     Text(
                                       (event.data()['date'] ?? 'Date not set')
                                           .toString(),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         color: AppColors.muted,
                                         fontSize: 12,
                                       ),

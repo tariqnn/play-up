@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/material.dart';
+import 'ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'academy_profile_data.dart';
 
@@ -318,9 +318,9 @@ class _CommunityOwnerStudioState extends State<CommunityOwnerStudio> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save event: $error')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not save event: $error')));
       }
     } finally {
       title.dispose();

@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' hide Text;
+import 'ui.dart';
 import 'package:intl/intl.dart';
 
 import 'main.dart';
@@ -70,7 +70,7 @@ class TournamentsScreen extends StatelessWidget {
                           ),
                           Text(
                             '${d['sport']} • ${_formatName(d['format'])} • ${d['teamSize']} per team',
-                            style: const TextStyle(color: AppColors.muted),
+                            style: TextStyle(color: AppColors.muted),
                           ),
                           if (start != null)
                             Text(

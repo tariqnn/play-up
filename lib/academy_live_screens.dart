@@ -4,7 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter/material.dart';
+import 'ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'academy_service.dart';
@@ -599,6 +599,8 @@ class _LiveBookingManagementState extends State<LiveBookingManagementScreen> {
                                 label: Text(
                                   collected
                                       ? 'Payment collected'
+                                      : data['cliqReport'] != null
+                                      ? 'Player says: sent by CliQ'
                                       : 'Payment pending',
                                 ),
                               ),
@@ -805,6 +807,8 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
   final _address = TextEditingController();
   final _description = TextEditingController();
   final _sports = TextEditingController();
+  final _cliqAlias = TextEditingController();
+  final _cliqName = TextEditingController();
   List<Map<String, dynamic>> _packages = [];
   List<String> _imageUrls = [];
   String _imageUrl = '';
@@ -818,6 +822,8 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
     _address.dispose();
     _description.dispose();
     _sports.dispose();
+    _cliqAlias.dispose();
+    _cliqName.dispose();
     super.dispose();
   }
 
@@ -827,6 +833,8 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
     _phone.text = data['phone']?.toString() ?? '';
     _address.text = data['address']?.toString() ?? '';
     _description.text = data['description']?.toString() ?? '';
+    _cliqAlias.text = data['cliqAlias']?.toString() ?? '';
+    _cliqName.text = data['cliqName']?.toString() ?? '';
     // Production academy documents contain both legacy strings and arrays.
     // Normalize both shapes before rendering the editor.
     _sports.text = academyFieldList(
@@ -1036,6 +1044,8 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
         'phone': _phone.text.trim(),
         'address': _address.text.trim(),
         'description': _description.text.trim(),
+        'cliqAlias': _cliqAlias.text.trim(),
+        'cliqName': _cliqName.text.trim(),
         'imageUrl': _imageUrl,
         'imageUrls': _imageUrls,
         'sports': _sports.text
@@ -1209,6 +1219,25 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
                       decoration: const InputDecoration(
                         labelText: 'Contact phone',
                         prefixIcon: Icon(Icons.call_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _cliqAlias,
+                      decoration: const InputDecoration(
+                        labelText: 'CliQ alias (optional)',
+                        helperText:
+                            'Players see it on their booking and can pay you by CliQ.',
+                        helperMaxLines: 2,
+                        prefixIcon: Icon(Icons.account_balance_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _cliqName,
+                      decoration: const InputDecoration(
+                        labelText: 'Name shown by the bank',
+                        prefixIcon: Icon(Icons.badge_outlined),
                       ),
                     ),
                     const SizedBox(height: 12),

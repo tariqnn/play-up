@@ -13,7 +13,10 @@ void main() {
     test('filters profiles flagged as test, demo, or guest', () {
       for (final flag in ['isTest', 'isDemo', 'isGuest']) {
         expect(
-          isLeaderboardProfileEligible({'displayName': 'Player One', flag: true}),
+          isLeaderboardProfileEligible({
+            'displayName': 'Player One',
+            flag: true,
+          }),
           isFalse,
           reason: '$flag profiles are not public leaderboard entries',
         );

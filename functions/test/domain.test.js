@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {calculateTotal, calculateSettlement, overlaps, assertTransition, calculateEffectiveHourlyRate, calculateRatingDelta, calculateNextReliability, canHostExternalMatches, canPublishPublicProfile, userBlockDocumentId} = require("../lib/domain.js");
+const {rateTeams, isFairSplit, audienceAllows, matchOutcome, calculateTotal, calculateSettlement, overlaps, assertTransition, calculateEffectiveHourlyRate, calculateRatingDelta, calculateNextReliability, canHostExternalMatches, canPublishPublicProfile, userBlockDocumentId} = require("../lib/domain.js");
 const {buildAuthEmail, playUpActionLink} = require("../lib/auth-email.js");
 
 test("public profiles exclude guests, demo accounts, test names, and private users", () => {
@@ -107,4 +107,51 @@ test("rating delta computes dynamic Elo changes", () => {
   assert.ok(aDelta > 0, "Winner should gain rating");
   assert.ok(bDelta < 0, "Loser should lose rating");
   assert.equal(Number((aDelta + bDelta).toFixed(2)), 0);
+});
+
+test("peak prices follow the clock in Amman, not the server", () => {
+  const config = {peakHourStart: 18, peakHourEnd: 23, peakPriceMinor: 5000};
+  // 16:00 UTC is 19:00 in Amman.
+  assert.deepEqual(calculateEffectiveHourlyRate(4000, new Date("2027-01-08T16:00:00Z"), config), {hourlyRateMinor: 5000, isPeak: true});
+  // 20:30 UTC is 23:30 in Amman, after peak.
+  assert.deepEqual(calculateEffectiveHourlyRate(4000, new Date("2027-01-08T20:30:00Z"), config), {hourlyRateMinor: 4000, isPeak: false});
+});
+
+test("a confirmed result moves every player, and an upset moves them more", () => {
+  const even = rateTeams([{id: "a", rating: 3}, {id: "b", rating: 3}], [{id: "c", rating: 3}, {id: "d", rating: 3}], 21, 15);
+  assert.equal(Object.keys(even).length, 4);
+  assert.equal(even.a.delta, 0.15); assert.equal(even.d.delta, -0.15);
+  const upset = rateTeams([{id: "a", rating: 2}], [{id: "b", rating: 5}], 5, 3);
+  assert.ok(upset.a.delta > even.a.delta);
+  const draw = rateTeams([{id: "a", rating: 3}], [{id: "b", rating: 3}], 2, 2);
+  assert.equal(draw.a.delta, 0);
+  const capped = rateTeams([{id: "a", rating: 7}], [{id: "b", rating: 1}], 9, 0);
+  assert.equal(capped.a.rating, 7); assert.equal(capped.b.rating, 1);
+  assert.equal(rateTeams([{id: "new", rating: 0}], [{id: "b", rating: 0}], 1, 0).new.rating, 2.65);
+  assert.equal(matchOutcome(1, 1), 0.5);
+});
+
+test("teams must hold every player once, in even numbers", () => {
+  assert.equal(isFairSplit(["a", "b", "c", "d"], ["a", "b"], ["c", "d"]), true);
+  assert.equal(isFairSplit(["a", "b", "c"], ["a", "b"], ["c"]), true);
+  assert.equal(isFairSplit(["a", "b", "c", "d"], ["a", "b", "c"], ["d"]), false);
+  assert.equal(isFairSplit(["a", "b", "c", "d"], ["a", "b"], ["b", "d"]), false);
+  assert.equal(isFairSplit(["a", "b"], ["a"], ["x"]), false);
+  assert.equal(isFairSplit(["a"], ["a"], []), false);
+});
+
+test("women-only games are limited to women", () => {
+  assert.equal(audienceAllows("women", "female"), true);
+  assert.equal(audienceAllows("women", "male"), false);
+  assert.equal(audienceAllows("women", undefined), false);
+  assert.equal(audienceAllows("everyone", undefined), true);
+  assert.equal(audienceAllows(undefined, undefined), true);
+});
+
+test("notification titles have an Arabic version and keep the player's name", () => {
+  const {arabicTitle} = require("../lib/arabic.js");
+  assert.equal(arabicTitle("Result confirmed"), "تأكدت النتيجة");
+  assert.equal(arabicTitle("Omar joined your game"), "Omar دخل مباراتك");
+  assert.equal(arabicTitle("New cash booking for Court 1"), "حجز جديد على Court 1");
+  assert.equal(arabicTitle("Something else"), "Something else");
 });
