@@ -58,7 +58,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>PlayUp uses your location to show nearby courts and academies.</string>
+	<string>PlayUp uses your location to show how far games and courts are from you.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

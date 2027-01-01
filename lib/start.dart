@@ -89,11 +89,7 @@ class _PlayerSetupScreenState extends State<PlayerSetupScreen> {
               )
             else ...[
               const Row(
-                children: [
-                  PlayUpMark(size: 46),
-                  Spacer(),
-                  LanguageButton(onDark: false),
-                ],
+                children: [PlayUpMark(size: 46), Spacer(), LanguageButton()],
               ),
               const SizedBox(height: 16),
               Text('What do you play?', style: display(27)),
@@ -217,7 +213,7 @@ class GuestExitScreen extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(children: [Spacer(), LanguageButton(onDark: false)]),
+        const Row(children: [Spacer(), LanguageButton()]),
         const SizedBox(height: 20),
         const PlayUpMark(size: 84),
         const SizedBox(height: 18),

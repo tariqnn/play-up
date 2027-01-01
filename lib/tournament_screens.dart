@@ -52,7 +52,7 @@ class TournamentsScreen extends StatelessWidget {
                         children: [
                           if ((d['imageUrl'] ?? '').toString().isNotEmpty)
                             ClipRRect(
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(courtRadius),
                               child: Image.network(
                                 d['imageUrl'],
                                 height: 140,
@@ -65,7 +65,7 @@ class TournamentsScreen extends StatelessWidget {
                             (d['name'] ?? 'Tournament').toString(),
                             style: const TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                           Text(

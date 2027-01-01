@@ -100,7 +100,7 @@ void main() {
             home: const WelcomeScreen(),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 3));
         expect(tester.takeException(), isNull);
         await tester.ensureVisible(find.text('Look around first'));
         expect(tester.takeException(), isNull);
@@ -111,10 +111,10 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
 
-    expect(find.text('Create account'), findsOneWidget);
-    expect(find.text('I have an account'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue with email'), findsOneWidget);
     expect(find.text('Look around first'), findsOneWidget);
   });
 
@@ -129,11 +129,11 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
 
-    expect(find.text('حساب جديد'), findsOneWidget);
-    expect(find.text('عندي حساب'), findsOneWidget);
-    expect(find.text('Create account'), findsNothing);
+    expect(find.text('كمّل بالإيميل'), findsOneWidget);
+    expect(find.text('مباراتك الجاية قريبة.'), findsOneWidget);
+    expect(find.textContaining('Continue'), findsNothing);
   });
 
   testWidgets('court cards prefer the venue photo over generic sport art', (

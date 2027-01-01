@@ -12,6 +12,7 @@ import 'catalog.dart';
 import 'games_domain.dart';
 import 'location_service.dart';
 import 'main.dart';
+import 'more_screens3.dart';
 import 'ui.dart';
 
 String? get myId {
@@ -134,22 +135,22 @@ class OpenMatch {
       ? 'Pay at venue'
       : 'Free';
 
-  double? distanceKmFrom(AppLocation? location) {
-    if (location == null || latitude == null || longitude == null) return null;
-    double rad(double degrees) => degrees * math.pi / 180;
-    final a =
-        math.pow(math.sin(rad(latitude! - location.latitude) / 2), 2) +
-        math.cos(rad(location.latitude)) *
-            math.cos(rad(latitude!)) *
-            math.pow(math.sin(rad(longitude! - location.longitude) / 2), 2);
-    return 6371 * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-  }
+  double? distanceKmFrom(AppLocation? location) =>
+      location == null || !realPlace(latitude, longitude)
+      ? null
+      : location.kmTo(latitude!, longitude!);
+}
 
-  String distanceFrom(AppLocation? location) {
-    final km = distanceKmFrom(location);
-    if (km == null || km > 100) return '';
-    return km < 1 ? '${(km * 1000).round()} m' : '${km.toStringAsFixed(1)} km';
-  }
+/// "Tonight", "Tomorrow", or the day itself.
+String dayWord(DateTime start, [DateTime? today]) {
+  final now = today ?? DateTime.now();
+  final days = DateUtils.dateOnly(
+    start,
+  ).difference(DateUtils.dateOnly(now)).inHours;
+  // Compared in hours, because a day with a clock change is not 24 of them.
+  if (days.abs() < 12) return start.hour >= 17 ? 'Tonight' : 'Today';
+  if (days > 12 && days < 36) return 'Tomorrow';
+  return DateFormat('EEE, d MMM').format(start);
 }
 
 /// Games that have not started, full ones included so people can wait for a
@@ -212,9 +213,6 @@ Future<void> shareGame(OpenMatch game) {
   );
 }
 
-Color get womenTint =>
-    AppColors.night ? const Color(0xFFFF9CC0) : const Color(0xFFB0316A);
-
 List<Widget> gameTags(OpenMatch game, {bool onDark = false}) => [
   Tag(game.skill, icon: Icons.equalizer_rounded, onDark: onDark),
   if (game.ranked)
@@ -228,7 +226,7 @@ List<Widget> gameTags(OpenMatch game, {bool onDark = false}) => [
     Tag(
       'Women only',
       icon: Icons.female_rounded,
-      color: womenTint,
+      color: AppColors.ink,
       onDark: onDark,
     ),
   if (game.audience == 'mixed')
@@ -257,119 +255,156 @@ class OpenMatchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final game = match;
-    final tint = sportColor(game.sport);
     final start = game.startUtc;
-    final distance = game.distanceFrom(
-      location ?? LocationService.instance.current.value,
-    );
-    return CardBox(
-      padding: const EdgeInsets.all(14),
-      onTap: () => openPage(context, MatchDetailsScreen(match: game)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Press(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(courtRadius),
+        onTap: () => openPage(context, MatchDetailsScreen(match: game)),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.line)),
+          ),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // The day and hour are what people look for first.
-              Container(
-                width: 62,
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                decoration: BoxDecoration(
-                  color: tint.withValues(alpha: AppColors.night ? .2 : .13),
-                  borderRadius: BorderRadius.circular(16),
-                ),
+              // The hour and day are what people look for first.
+              SizedBox(
+                width: 84,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(sportIcon(game.sport), color: tint, size: 21),
-                    const SizedBox(height: 5),
-                    Text(
-                      start == null ? '' : DateFormat('EEE').format(start),
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: AppColors.muted,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
                     FittedBox(
-                      child: Text(
-                        start == null
-                            ? '--'
-                            : DateFormat('h:mm a').format(start),
-                        style: display(12.5),
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            start == null
+                                ? '--'
+                                : DateFormat('h:mm').format(start),
+                            style: digits(41),
+                          ),
+                          const SizedBox(width: 4),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              start == null
+                                  ? ''
+                                  : DateFormat('a').format(start),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    if (start != null)
+                      Text(
+                        dayWord(start),
+                        maxLines: 2,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.3,
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                   ],
                 ),
               ),
-              const SizedBox(width: 13),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text.asWritten(
                       game.title,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: display(15.5),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
-                      distance.isEmpty
-                          ? game.court
-                          : '${game.court} · $distance',
+                      game.court,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: AppColors.muted, fontSize: 13),
+                      style: TextStyle(color: AppColors.muted, fontSize: 13.5),
+                    ),
+                    WithPlace(
+                      builder: (context, place) {
+                        final near = nearLabel(
+                          game.distanceKmFrom(location ?? place),
+                        );
+                        return near.isEmpty
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: const EdgeInsets.only(top: 3),
+                                child: Text(
+                                  near,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              );
+                      },
                     ),
                     const SizedBox(height: 9),
-                    Wrap(spacing: 6, runSpacing: 6, children: gameTags(game)),
+                    Wrap(spacing: 12, runSpacing: 6, children: gameTags(game)),
+                    const SizedBox(height: 11),
+                    SpotMeter(joined: game.joined, capacity: game.capacity),
+                    const SizedBox(height: 7),
+                    Text(
+                      game.has(myId)
+                          ? 'You are in'
+                          : game.full
+                          ? 'Full, join the waiting list'
+                          : game.needed == 1
+                          ? '1 spot left'
+                          : '${game.needed} spots left',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: game.full && !game.has(myId)
+                            ? AppColors.muted
+                            : AppColors.ink,
+                      ),
+                    ),
+                    if (reason != null && reason!.isNotEmpty) ...[
+                      const SizedBox(height: 7),
+                      Text(
+                        reason!,
+                        style: TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SpotMeter(joined: game.joined, capacity: game.capacity),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              AvatarStack(names: game.playerNames, size: 28),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  game.has(myId)
-                      ? 'You are in'
-                      : game.full
-                      ? 'Full, join the waiting list'
-                      : game.needed == 1
-                      ? '1 spot left'
-                      : '${game.needed} spots left',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    color: game.full && !game.has(myId)
-                        ? AppColors.muted
-                        : AppColors.green,
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  BallDot(sport: game.sport, size: 34),
+                  const SizedBox(height: 10),
+                  Text(
+                    game.pricePerPlayer,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                    ),
                   ),
-                ),
+                ],
               ),
-              Text(game.pricePerPlayer, style: display(14)),
             ],
           ),
-          if (reason != null) ...[
-            const SizedBox(height: 9),
-            Text(
-              reason!,
-              style: TextStyle(
-                color: AppColors.violet,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -384,6 +419,17 @@ const kGameSports = [
   'Running',
   'Cycling',
 ];
+
+/// Nearest first; games without a place on the map come last, soonest first.
+List<OpenMatch> nearestFirst(List<OpenMatch> games, AppLocation place) {
+  final km = {
+    for (final game in games) game: game.distanceKmFrom(place) ?? 1e9,
+  };
+  return [...games]..sort((a, b) {
+    final order = km[a]!.compareTo(km[b]!);
+    return order != 0 ? order : a.startUtc!.compareTo(b.startUtc!);
+  });
+}
 
 /// The Games tab: open games with filters, and the games I am in.
 class PlayScreen extends StatefulWidget {
@@ -410,6 +456,7 @@ class _PlayScreenState extends State<PlayScreen> {
   DateTime? _day;
   bool _spotsOnly = false;
   bool _womenOnly = false;
+  bool _nearest = false;
 
   @override
   Widget build(BuildContext context) => AppScrollPage(
@@ -419,14 +466,25 @@ class _PlayScreenState extends State<PlayScreen> {
         PageTopBar(
           title: _court == null ? 'Games' : 'Games at $_court',
           onBack: widget.onBack,
-          action: IconButton.filled(
-            tooltip: tr('Create a game'),
-            style: IconButton.styleFrom(
-              backgroundColor: AppColors.violetFill,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => startGame(context),
-            icon: const Icon(Icons.add_rounded),
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: tr('Around you'),
+                onPressed: () => openPage(context, const RadarScreen()),
+                icon: const Icon(Icons.radar_rounded),
+              ),
+              const SizedBox(width: 4),
+              IconButton.filled(
+                tooltip: tr('Create a game'),
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.ink,
+                  foregroundColor: AppColors.onInk,
+                ),
+                onPressed: () => startGame(context),
+                icon: const Icon(Icons.add_rounded),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),
@@ -481,6 +539,17 @@ class _PlayScreenState extends State<PlayScreen> {
       EdgeStrip(
         height: 44,
         children: [
+          SportChip(
+            label: 'Nearest first',
+            icon: Icons.near_me_rounded,
+            selected: _nearest,
+            onTap: () {
+              if (LocationService.instance.current.value == null) {
+                openPage(context, const LocationPickerScreen());
+              }
+              setState(() => _nearest = !_nearest);
+            },
+          ),
           SportChip(
             label: 'With free spots',
             icon: Icons.event_seat_rounded,
@@ -538,13 +607,7 @@ class _PlayScreenState extends State<PlayScreen> {
             );
           }
           return Column(
-            children: [
-              for (final game in games)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: OpenMatchCard(match: game),
-                ),
-            ],
+            children: [for (final game in games) OpenMatchCard(match: game)],
           );
         },
       ),
@@ -573,21 +636,13 @@ class _PlayScreenState extends State<PlayScreen> {
           if (next.isNotEmpty) ...[
             const SectionHeader(title: 'Coming up'),
             const SizedBox(height: 10),
-            for (final game in next)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: OpenMatchCard(match: game),
-              ),
+            for (final game in next) OpenMatchCard(match: game),
             const SizedBox(height: 8),
           ],
           if (past.isNotEmpty) ...[
             const SectionHeader(title: 'Played'),
             const SizedBox(height: 10),
-            for (final game in past)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: PastGameTile(game: game),
-              ),
+            for (final game in past) PastGameTile(game: game),
           ],
         ],
       );
@@ -639,56 +694,61 @@ class PastGameTile extends StatelessWidget {
         AppColors.violet,
       ),
     };
-    return CardBox(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    return InkWell(
       onTap: () => openPage(context, MatchDetailsScreen(match: game)),
-      child: Row(
-        children: [
-          Icon(sportIcon(game.sport), color: sportColor(game.sport)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: AppColors.line)),
+        ),
+        child: Row(
+          children: [
+            BallDot(sport: game.sport, size: 30),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.asWritten(
+                    game.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    DateFormat('EEE, d MMM').format(game.startUtc!),
+                    style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                  ),
+                ],
+              ),
+            ),
+            if (result != null)
+              Text(
+                // My own score first, so a win never looks like a loss.
+                game.teamB.contains(myId)
+                    ? '${game.score!['teamBScore']} - ${game.score!['teamAScore']}'
+                    : '${game.score!['teamAScore']} - ${game.score!['teamBScore']}',
+                textDirection: TextDirection.ltr,
+                style: digits(24),
+              ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text.asWritten(
-                  game.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
                 Text(
-                  DateFormat('EEE, d MMM').format(game.startUtc!),
-                  style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                  label,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w800),
                 ),
+                if (change != null)
+                  Text(
+                    '${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(color: AppColors.muted, fontSize: 12.5),
+                  ),
               ],
             ),
-          ),
-          if (result != null)
-            Text(
-              // My own score first, so a win never looks like a loss.
-              game.teamB.contains(myId)
-                  ? '${game.score!['teamBScore']} - ${game.score!['teamAScore']}'
-                  : '${game.score!['teamAScore']} - ${game.score!['teamBScore']}',
-              textDirection: TextDirection.ltr,
-              style: display(15),
-            ),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                label,
-                style: TextStyle(color: color, fontWeight: FontWeight.w800),
-              ),
-              if (change != null)
-                Text(
-                  '${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}',
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(color: AppColors.muted, fontSize: 12.5),
-                ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -720,7 +780,7 @@ void askToSignIn(BuildContext context) => showModalBottomSheet<void>(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const PlayUpMark(size: 58),
+        const Ball(sport: 'Basketball', size: 96, touch: true),
         const SizedBox(height: 10),
         Text('Join PlayUp to play', style: display(20)),
         const SizedBox(height: 6),
@@ -734,7 +794,7 @@ void askToSignIn(BuildContext context) => showModalBottomSheet<void>(
           label: 'Create account',
           onPressed: () {
             Navigator.pop(sheet);
-            openPage(context, const AuthScreen());
+            openPage(context, const AuthScreen(signUp: true));
           },
         ),
       ],

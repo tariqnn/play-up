@@ -107,7 +107,7 @@ class _SportActivitiesScreenState extends State<SportActivitiesScreen> {
                 Text(
                   '${activities.length} ${activities.length == 1 ? 'Activity' : 'Activities'} Available',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
                     fontSize: 18,
                   ),
                 ),
@@ -187,12 +187,12 @@ class _SportActivityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(courtRadius),
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(courtRadius),
           border: Border.all(
             color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
           ),
@@ -259,7 +259,7 @@ class _SportActivityCard extends StatelessWidget {
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -283,7 +283,7 @@ class _SportActivityCard extends StatelessWidget {
                         const Icon(
                           CupertinoIcons.star_fill,
                           size: 12,
-                          color: AppColors.gold,
+                          color: Colors.white,
                         ),
                         const SizedBox(width: 4),
                         Text(
@@ -345,7 +345,7 @@ class _SportActivityCard extends StatelessWidget {
                     activity.title,
                     style: const TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                       height: 1.2,
                     ),
                   ),
@@ -380,7 +380,7 @@ class _SportActivityCard extends StatelessWidget {
                             activity.priceLabel,
                             style: TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                               color: AppColors.green,
                             ),
                           ),
@@ -402,7 +402,7 @@ class _SportActivityCard extends StatelessWidget {
                         child: const Text(
                           'View & Inquire',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                             fontSize: 13,
                           ),
                         ),
@@ -475,7 +475,7 @@ class ActivityDetailsSheet extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             ClipRRect(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(courtRadius),
               child: CachedNetworkImage(
                 imageUrl: activity.imageUrl,
                 height: 200,
@@ -494,7 +494,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                         activity.title,
                         style: const TextStyle(
                           fontSize: 22,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           height: 1.2,
                         ),
                       ),
@@ -553,7 +553,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: AppColors.green.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(courtRadius),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -562,7 +562,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                         'PRICE',
                         style: TextStyle(
                           color: AppColors.green,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           fontSize: 10,
                         ),
                       ),
@@ -570,7 +570,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                         activity.priceLabel.split(' / ').first,
                         style: TextStyle(
                           color: AppColors.green,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           fontSize: 18,
                         ),
                       ),
@@ -582,7 +582,7 @@ class ActivityDetailsSheet extends StatelessWidget {
             const SizedBox(height: 18),
             const Text(
               'Activity Overview',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
@@ -596,7 +596,7 @@ class ActivityDetailsSheet extends StatelessWidget {
             const SizedBox(height: 18),
             const Text(
               "What's Included & Cash Terms",
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
             for (final item in activity.whatsIncluded)
@@ -627,7 +627,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                 color: Theme.of(
                   context,
                 ).colorScheme.primaryContainer.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(courtRadius),
               ),
               child: Row(
                 children: [
@@ -643,7 +643,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                         Text(
                           activity.operatorName,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                             fontSize: 13,
                           ),
                         ),
@@ -671,7 +671,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(courtRadius),
                       ),
                     ),
                   ),
@@ -685,7 +685,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                     label: const Text(
                       'Inquire via WhatsApp',
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         color: Colors.white,
                       ),
                     ),
@@ -693,7 +693,7 @@ class ActivityDetailsSheet extends StatelessWidget {
                       backgroundColor: const Color(0xFF25D366),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(courtRadius),
                       ),
                     ),
                   ),

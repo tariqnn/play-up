@@ -1,9 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'i18n.dart' show AppLang;
+import 'near.dart';
 
 class AppLocation {
   const AppLocation({
@@ -11,89 +16,207 @@ class AppLocation {
     required this.longitude,
     required this.label,
     this.fromDevice = false,
+    this.rough = false,
   });
   final double latitude;
   final double longitude;
   final String label;
+
+  /// Read from the phone, not typed in.
   final bool fromDevice;
+
+  /// The phone only shares an area of a kilometre or more.
+  final bool rough;
+
+  double kmTo(double lat, double lon) =>
+      kmBetween(latitude, longitude, lat, lon);
 }
 
-class LocationService {
+/// Why the phone did not give its place, in words for the player.
+class LocationProblem implements Exception {
+  const LocationProblem(this.message, {this.settings});
+  final String message;
+
+  /// Opens the phone's settings when only those can solve it.
+  final Future<bool> Function()? settings;
+  @override
+  String toString() => message;
+}
+
+class LocationService with WidgetsBindingObserver {
   LocationService._();
   static final instance = LocationService._();
   final current = ValueNotifier<AppLocation?>(null);
   final loading = ValueNotifier<bool>(false);
+  DateTime _read = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _watching = false;
 
   Future<AppLocation?> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     final lat = prefs.getDouble('location_latitude');
     final lng = prefs.getDouble('location_longitude');
     final label = prefs.getString('location_label');
-    if (lat != null && lng != null && label != null) {
-      current.value = AppLocation(latitude: lat, longitude: lng, label: label);
+    if (realPlace(lat, lng) && label != null) {
+      current.value = AppLocation(
+        latitude: lat!,
+        longitude: lng!,
+        label: label,
+        fromDevice: prefs.getBool('location_from_device') ?? false,
+      );
     }
-    // Ask for device location only after the user chooses “Use current
-    // location”. Merely opening the app must not trigger a location prompt or
-    // send coordinates to the geocoding service.
+    if (!_watching) {
+      _watching = true;
+      WidgetsBinding.instance.addObserver(this);
+    }
+    await refreshQuietly();
     return current.value;
   }
 
-  Future<AppLocation?> useCurrentLocation({bool silent = false}) async {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(refreshQuietly());
+  }
+
+  /// Keeps distances true as I move. Only when I have already allowed it and
+  /// did not choose an area myself: opening the app never asks for anything,
+  /// and nothing is sent to the address service.
+  Future<void> refreshQuietly() async {
+    final old = current.value;
+    if (old != null && !old.fromDevice) return;
+    if (DateTime.now().difference(_read) < const Duration(minutes: 2)) return;
+    try {
+      final allowed = await Geolocator.checkPermission();
+      if (allowed != LocationPermission.always &&
+          allowed != LocationPermission.whileInUse) {
+        return;
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      final position = await _position();
+      // An area chosen meanwhile wins.
+      if (current.value != null && !current.value!.fromDevice) return;
+      final moved = old == null
+          ? double.infinity
+          : old.kmTo(position.latitude, position.longitude);
+      await _keep(
+        AppLocation(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          label: moved < 3 ? old!.label : 'Where you are now',
+          fromDevice: true,
+          rough: position.accuracy > 1000,
+        ),
+      );
+    } catch (error) {
+      debugPrint('The saved place stays: $error');
+    }
+  }
+
+  /// [asked] is true when someone pressed a button and waits for the answer.
+  Future<Position> _position({bool asked = false}) async {
+    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    // The phone's own location first: Google's would put its own question
+    // about accuracy on the screen, again and again when it is refused.
+    Future<Position> read({required bool phone}) =>
+        Geolocator.getCurrentPosition(
+          locationSettings: android
+              ? AndroidSettings(
+                  accuracy: LocationAccuracy.high,
+                  forceLocationManager: phone,
+                  timeLimit: const Duration(seconds: 10),
+                )
+              : const LocationSettings(
+                  accuracy: LocationAccuracy.high,
+                  timeLimit: Duration(seconds: 12),
+                ),
+        );
+    Position position;
+    try {
+      position = await read(phone: true);
+    } catch (_) {
+      // Indoors the satellites can take too long; a recent place is fine.
+      final last = await Geolocator.getLastKnownPosition(
+        forceAndroidLocationManager: android,
+      ).catchError((_) => null);
+      if (last != null &&
+          DateTime.now().difference(last.timestamp) <
+              const Duration(minutes: 30)) {
+        position = last;
+      } else if (asked && android) {
+        position = await read(phone: false);
+      } else {
+        rethrow;
+      }
+    }
+    if (!realPlace(position.latitude, position.longitude)) {
+      throw StateError('The phone gave an empty place.');
+    }
+    _read = DateTime.now();
+    return position;
+  }
+
+  /// Asks for the phone's place. Throws a [LocationProblem] that says what to
+  /// do when it cannot be read.
+  Future<AppLocation> useCurrentLocation() async {
     loading.value = true;
     try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        if (silent) return current.value;
-        throw StateError('Turn on location services to show nearby courts.');
-      }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        if (silent) return current.value;
-        throw StateError(
-          'Location permission is required. You can also choose a location manually.',
+      if (permission == LocationPermission.deniedForever) {
+        throw const LocationProblem(
+          'PlayUp may not use your location. Allow it in your phone settings, or choose your area below.',
+          settings: Geolocator.openAppSettings,
         );
       }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 12),
-        ),
-      );
-      final label = await _reverseGeocode(
-        position.latitude,
-        position.longitude,
-      );
+      if (permission == LocationPermission.denied) {
+        throw const LocationProblem(
+          'Without your location we cannot show distances. You can also choose your area below.',
+        );
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw const LocationProblem(
+          'Location is switched off on your phone. Turn it on and try again.',
+          settings: Geolocator.openLocationSettings,
+        );
+      }
+      final position = await _position(asked: true);
       final value = AppLocation(
         latitude: position.latitude,
         longitude: position.longitude,
-        label: label,
+        label: await _nameOf(position.latitude, position.longitude),
         fromDevice: true,
+        rough: position.accuracy > 1000,
       );
-      await setManual(value);
+      await _keep(value);
       return value;
+    } on LocationProblem {
+      rethrow;
     } catch (error) {
-      if (silent) {
-        debugPrint('Current location unavailable: $error');
-        return current.value;
-      }
-      throw StateError(
-        'Your current location could not be read. Choose a location manually.',
+      debugPrint('Location failed: $error');
+      throw const LocationProblem(
+        'Your phone did not find you. Try again near a window, or choose your area below.',
       );
     } finally {
       loading.value = false;
     }
   }
 
-  Future<void> setManual(AppLocation value) async {
+  Future<void> setManual(AppLocation value) => _keep(value);
+
+  Future<void> _keep(AppLocation value) async {
     current.value = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble('location_latitude', value.latitude);
     await prefs.setDouble('location_longitude', value.longitude);
     await prefs.setString('location_label', value.label);
+    await prefs.setBool('location_from_device', value.fromDevice);
   }
+
+  Map<String, String> get _headers => {
+    'User-Agent': 'PlayUp/2.1 (+https://play-up.fit/contact)',
+    'Accept-Language': AppLang.code.value,
+  };
 
   Future<List<AppLocation>> search(String query) async {
     if (query.trim().length < 3) return const [];
@@ -102,58 +225,75 @@ class LocationService {
       'q': query.trim(),
       'limit': '6',
       'addressdetails': '1',
+      'accept-language': AppLang.code.value,
     });
-    final response = await http
-        .get(
-          uri,
-          headers: const {
-            'User-Agent': 'PlayUp/1.0 (+https://play-up.fit/contact)',
-          },
-        )
-        .timeout(const Duration(seconds: 8));
-    if (response.statusCode != 200) {
-      throw StateError('Location search is temporarily unavailable.');
-    }
-    final rows = jsonDecode(response.body) as List<dynamic>;
-    return rows.map((raw) {
-      final row = raw as Map<String, dynamic>;
-      return AppLocation(
-        latitude: double.parse(row['lat'].toString()),
-        longitude: double.parse(row['lon'].toString()),
-        label: row['display_name']?.toString() ?? query.trim(),
+    final http.Response response;
+    try {
+      response = await http
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      throw const LocationProblem(
+        'The search did not answer. Check your connection and try again.',
       );
-    }).toList();
+    }
+    if (response.statusCode != 200) {
+      throw const LocationProblem(
+        'The search did not answer. Check your connection and try again.',
+      );
+    }
+    final rows = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
+    return [
+      for (final row in rows.whereType<Map<String, dynamic>>())
+        if (realPlace(
+          double.tryParse('${row['lat']}'),
+          double.tryParse('${row['lon']}'),
+        ))
+          AppLocation(
+            latitude: double.parse('${row['lat']}'),
+            longitude: double.parse('${row['lon']}'),
+            label: row['display_name']?.toString() ?? query.trim(),
+          ),
+    ];
   }
 
-  Future<String> _reverseGeocode(double latitude, double longitude) async {
+  Future<String> _nameOf(double latitude, double longitude) async {
     try {
       final uri = Uri.https('nominatim.openstreetmap.org', '/reverse', {
         'format': 'jsonv2',
         'lat': '$latitude',
         'lon': '$longitude',
-        'zoom': '12',
+        'zoom': '14',
+        'accept-language': AppLang.code.value,
       });
       final response = await http
-          .get(
-            uri,
-            headers: const {
-              'User-Agent': 'PlayUp/1.0 (+https://play-up.fit/contact)',
-            },
-          )
-          .timeout(const Duration(seconds: 8));
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 6));
       if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final address = data['address'] as Map<String, dynamic>? ?? const {};
-        final city =
-            address['city'] ??
-            address['town'] ??
-            address['village'] ??
-            address['county'];
-        final country = address['country'];
-        if (city != null && country != null) return '$city, $country';
-        if (country != null) return country.toString();
+        final data =
+            jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+        final name = placeName(data['address']);
+        if (name.isNotEmpty) return name;
       }
-    } catch (_) {}
-    return '${latitude.toStringAsFixed(3)}, ${longitude.toStringAsFixed(3)}';
+    } catch (_) {
+      // The distances work without a name.
+    }
+    return 'Where you are now';
   }
+}
+
+/// "Khalda, Amman": the neighbourhood and the city, as people say it.
+String placeName(Object? address) {
+  if (address is! Map) return '';
+  String? first(List<String> keys) => keys
+      .map((key) => address[key]?.toString().trim())
+      .where((value) => value != null && value.isNotEmpty)
+      .firstOrNull;
+  final area = first(const ['suburb', 'neighbourhood', 'quarter']);
+  final city = first(const ['city', 'town', 'village', 'county', 'state']);
+  return [
+    area,
+    city,
+    if (area == null || city == null) first(const ['country']),
+  ].whereType<String>().toSet().take(2).join(', ');
 }

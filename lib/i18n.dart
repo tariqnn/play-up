@@ -120,6 +120,7 @@ const _months = {
 final _dayName = RegExp(
   r'\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(day|sday|nesday|rsday|urday)?(?=$|,|،| \d{1,2}(?:$| |,|:\d\d [AP]M)| · )',
 );
+final _dayComma = RegExp('(${_days.values.join('|')}),');
 final _monthName = RegExp(
   r'(\d{1,2}\s)(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b',
 );
@@ -127,6 +128,7 @@ final _clock = RegExp(r'(\d{1,2}(?::\d{2})?)[\s\u202f]?(AM|PM)\b');
 
 String _dates(String source) => source
     .replaceAllMapped(_dayName, (match) => _days[match[1]]!)
+    .replaceAllMapped(_dayComma, (match) => match[1]!)
     .replaceAll('، ', ' ')
     .replaceAllMapped(_monthName, (match) => '${match[1]}${_months[match[2]]}')
     .replaceAllMapped(

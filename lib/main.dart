@@ -20,7 +20,6 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/cupertino.dart' hide Text;
 import 'ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/intl.dart';
@@ -37,6 +36,7 @@ import 'booking_presentation.dart';
 import 'deep_link_routes.dart';
 import 'design_system.dart';
 
+import 'ball.dart';
 import 'booking.dart';
 import 'games.dart';
 import 'home.dart';
@@ -45,10 +45,16 @@ import 'social.dart';
 import 'courts.dart';
 import 'kit.dart';
 import 'location_service.dart';
+import 'near.dart';
+import 'welcome.dart';
 import 'community_owner.dart';
 
-export 'design_system.dart' show AppColors, display;
+export 'ball.dart';
+export 'design_system.dart' show AppColors, courtRadius, digits, display;
 export 'kit.dart';
+export 'near.dart';
+export 'radar.dart';
+export 'welcome.dart';
 export 'booking.dart';
 export 'games.dart';
 export 'game_screen.dart';
@@ -90,6 +96,14 @@ Future<void> main() async {
     useEmulators: useFirebaseEmulators,
     isRelease: kReleaseMode,
   );
+  unawaited(BallArt.load());
+  await ThemeController.initialize();
+  await AppLang.initialize();
+  // The ball is on the screen while everything else gets ready.
+  runApp(const PlayUpStart(prepare: _prepare));
+}
+
+Future<void> _prepare() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await _configureAppCheck();
   FirebaseFirestore.instance.settings = const Settings(
@@ -115,12 +129,52 @@ Future<void> main() async {
     }
   }
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-  await ThemeController.initialize();
-  await AppLang.initialize();
-  runApp(const PlayUpApp());
   unawaited(DeepLinkService.start());
   unawaited(LocationService.instance.initialize());
   if (!useFirebaseEmulators) unawaited(_configureMessaging());
+}
+
+/// The first frame: the same ball the app waits with, until the app is ready.
+class PlayUpStart extends StatefulWidget {
+  const PlayUpStart({super.key, required this.prepare});
+  final Future<void> Function() prepare;
+
+  @override
+  State<PlayUpStart> createState() => _PlayUpStartState();
+}
+
+class _PlayUpStartState extends State<PlayUpStart> {
+  late Future<void> ready = widget.prepare();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<void>(
+    future: ready,
+    builder: (context, start) {
+      final done = start.connectionState == ConnectionState.done;
+      if (done && !start.hasError) return const PlayUpApp();
+      final mode = ThemeController.mode.value;
+      AppColors.night =
+          mode == ThemeMode.dark ||
+          mode == ThemeMode.system &&
+              MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        locale: Locale(AppLang.code.value),
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: playUpTheme(
+          AppColors.night ? Brightness.dark : Brightness.light,
+        ),
+        home: done
+            ? StartupErrorScreen(
+                onRetry: () => setState(() {
+                  ready = widget.prepare();
+                }),
+              )
+            : const LaunchLoadingScreen(),
+      );
+    },
+  );
 }
 
 Future<void> _configureAppCheck() async {
@@ -149,13 +203,15 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 Future<void> _configureMessaging() async {
   try {
-    await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-    unawaited(_syncFcmToken());
-    FirebaseAuth.instance.authStateChanges().listen((_) {
+    // Asked once someone has an account and games to hear about, never over the
+    // first page.
+    FirebaseAuth.instance.authStateChanges().listen((user) async {
+      if (user == null || user.isAnonymous) return;
+      try {
+        await FirebaseMessaging.instance.requestPermission();
+      } catch (_) {
+        // No notifications on this device; everything else still works.
+      }
       unawaited(_syncFcmToken());
     });
     FirebaseMessaging.instance.onTokenRefresh.listen((token) {
@@ -517,7 +573,7 @@ class MaintenanceScreen extends StatelessWidget {
                       'We will be right back',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w900),
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -605,20 +661,23 @@ class ThemeModeTile extends StatelessWidget {
     valueListenable: ThemeController.mode,
     builder: (context, value, _) => ListTile(
       leading: const Icon(CupertinoIcons.moon_stars),
-      title: const Text('Appearance'),
+      title: const Text('Black or white'),
       subtitle: Text(
         value == ThemeMode.system
-            ? 'Follow device'
+            ? 'Like my phone'
             : value == ThemeMode.dark
-            ? 'Dark mode'
-            : 'Light mode',
+            ? 'Black'
+            : 'White',
       ),
       trailing: DropdownButton<ThemeMode>(
         value: value,
         items: const [
-          DropdownMenuItem(value: ThemeMode.system, child: Text('System')),
-          DropdownMenuItem(value: ThemeMode.light, child: Text('Light')),
-          DropdownMenuItem(value: ThemeMode.dark, child: Text('Dark')),
+          DropdownMenuItem(
+            value: ThemeMode.system,
+            child: Text('Like my phone'),
+          ),
+          DropdownMenuItem(value: ThemeMode.light, child: Text('White')),
+          DropdownMenuItem(value: ThemeMode.dark, child: Text('Black')),
         ],
         onChanged: (mode) {
           if (mode != null) ThemeController.set(mode);
@@ -790,7 +849,7 @@ class _BiometricGateState extends State<BiometricGate> {
                 const SizedBox(height: 18),
                 const Text(
                   'PlayUp is locked',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
                 const Text(
@@ -2057,78 +2116,20 @@ class Court {
   int effectiveHourlyRateMinor(int hour) =>
       isPeakHour(hour) ? peakPriceMinor! : basePriceMinor;
 
-  double? distanceKmFrom(AppLocation? location) {
-    if (location == null || latitude == null || longitude == null) return null;
-    const earthRadiusKm = 6371.0;
-    final dLat = (latitude! - location.latitude) * math.pi / 180;
-    final dLon = (longitude! - location.longitude) * math.pi / 180;
-    final a =
-        math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(location.latitude * math.pi / 180) *
-            math.cos(latitude! * math.pi / 180) *
-            math.sin(dLon / 2) *
-            math.sin(dLon / 2);
-    return earthRadiusKm * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-  }
-
-  String distanceFrom(AppLocation? location) {
-    final km = distanceKmFrom(location);
-    if (km == null) return 'Location needed';
-    final value = km < 1
-        ? '${(km * 1000).round()} m'
-        : '${km.toStringAsFixed(1)} km';
-    return value;
-  }
+  double? distanceKmFrom(AppLocation? location) =>
+      location == null || !realPlace(latitude, longitude)
+      ? null
+      : location.kmTo(latitude!, longitude!);
 
   bool isOpenAt(DateTime localTime) =>
       active && localTime.hour >= openingHour && localTime.hour < closingHour;
 }
 
-class LaunchLoadingScreen extends StatelessWidget {
-  const LaunchLoadingScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: DarkGradient(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const PlayUpMark(size: 74)
-                  .animate(onPlay: (controller) => controller.repeat())
-                  .scale(
-                    begin: const Offset(.92, .92),
-                    end: const Offset(1.08, 1.08),
-                    duration: 900.ms,
-                    curve: Curves.easeInOut,
-                  )
-                  .then()
-                  .scale(
-                    begin: const Offset(1.08, 1.08),
-                    end: const Offset(.92, .92),
-                    duration: 900.ms,
-                    curve: Curves.easeInOut,
-                  ),
-              const SizedBox(height: 20),
-              const Text(
-                'PlayUp',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class StartupErrorScreen extends StatelessWidget {
-  const StartupErrorScreen({super.key});
+  const StartupErrorScreen({super.key, this.onRetry});
+
+  /// What to try again when the app itself could not start.
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -2151,7 +2152,7 @@ class StartupErrorScreen extends StatelessWidget {
                   const Text(
                     'PlayUp could not start',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -2162,16 +2163,20 @@ class StartupErrorScreen extends StatelessWidget {
                   const SizedBox(height: 20),
                   PrimaryButton(
                     label: 'Try Again',
-                    onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (_) => const AuthGate()),
-                      (route) => false,
+                    onPressed:
+                        onRetry ??
+                        () => Navigator.of(context).pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (_) => const AuthGate()),
+                          (route) => false,
+                        ),
+                  ),
+                  if (onRetry == null) ...[
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => SocialAuth.signOutEverywhere(),
+                      child: const Text('Sign out'),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => SocialAuth.signOutEverywhere(),
-                    child: const Text('Sign out'),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -2198,6 +2203,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _loading = false;
   bool _obscurePassword = true;
   String? _error;
+  final _ball = GlobalKey<BallState>();
 
   @override
   void dispose() {
@@ -2252,9 +2258,7 @@ class _AuthScreenState extends State<AuthScreen> {
           // or leave the user on a form they can no longer submit.
           _emailVerificationNotice.value = null;
           try {
-            await FirebaseFunctions.instanceFor(
-              region: 'me-central1',
-            ).httpsCallable('sendPlayUpEmailVerification').call();
+            await sendVerificationEmail();
             _emailVerificationNotice.value =
                 'A verification email was sent to ${user.email ?? 'your email address'}.';
           } catch (_) {
@@ -2288,11 +2292,17 @@ class _AuthScreenState extends State<AuthScreen> {
   }) => TextField(
     controller: controller,
     onChanged: (_) {
+      _ball.currentState?.push(const Offset(1.6, .5));
       if (_error != null) setState(() => _error = null);
     },
     obscureText: secret && _obscurePassword,
     keyboardType: keyboard,
     autofillHints: hints,
+    autocorrect: false,
+    enableSuggestions: !secret,
+    textCapitalization: keyboard == null && !secret
+        ? TextCapitalization.words
+        : TextCapitalization.none,
     textInputAction: secret ? TextInputAction.done : TextInputAction.next,
     onSubmitted: secret && !_loading ? (_) => _submit() : null,
     decoration: InputDecoration(
@@ -2322,26 +2332,60 @@ class _AuthScreenState extends State<AuthScreen> {
           children: [
             Row(
               children: [
-                CircleIconButton(
-                  icon: Icons.arrow_back_rounded,
+                IconButton(
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.raised,
+                  ),
                   tooltip: tr('Back'),
-                  onTap: () => Navigator.of(context).maybePop(),
+                  onPressed: () => Navigator.of(context).maybePop(),
                 ),
                 const Spacer(),
-                const LanguageButton(onDark: false),
+                const LanguageButton(),
               ],
             ),
-            const SizedBox(height: 22),
-            const PlayUpMark(size: 64),
-            const SizedBox(height: 14),
-            Semantics(
-              header: true,
-              child: Text(
-                _isSignUp ? 'Create your account' : 'Welcome back',
-                style: display(30, weight: FontWeight.w800),
-              ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 260),
+                      child: Align(
+                        key: ValueKey(_isSignUp),
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          _isSignUp ? 'Join the game.' : 'Good to see you.',
+                          style: display(
+                            35,
+                            weight: FontWeight.w800,
+                          ).copyWith(height: 1.06),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                // Rolls with every letter, and shakes its head at a mistake.
+                TweenAnimationBuilder(
+                  key: ValueKey('shake $_error'),
+                  tween: Tween(begin: _error == null ? 0.0 : 1.0, end: 0.0),
+                  duration: const Duration(milliseconds: 520),
+                  builder: (_, value, child) => Transform.translate(
+                    offset: Offset(math.sin(value * 21) * value * 14, 0),
+                    child: child,
+                  ),
+                  child: Ball(
+                    key: _ball,
+                    sport: 'Basketball',
+                    size: 108,
+                    touch: true,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 24),
             SegmentBar(
               labels: const ['Sign in', 'New account'],
               index: _isSignUp ? 1 : 0,
@@ -2350,16 +2394,23 @@ class _AuthScreenState extends State<AuthScreen> {
                 _error = null;
               }),
             ),
-            const SizedBox(height: 18),
-            if (_isSignUp) ...[
-              _field(
-                controller: _name,
-                label: 'Full name',
-                icon: Icons.person_outline_rounded,
-                hints: const [AutofillHints.name],
-              ),
-              const SizedBox(height: 12),
-            ],
+            const SizedBox(height: 16),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: _isSignUp
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _field(
+                        controller: _name,
+                        label: 'Full name',
+                        icon: Icons.person_outline_rounded,
+                        hints: const [AutofillHints.name],
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
             _field(
               controller: _email,
               label: 'Email',
@@ -2367,7 +2418,7 @@ class _AuthScreenState extends State<AuthScreen> {
               hints: const [AutofillHints.email],
               keyboard: TextInputType.emailAddress,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _field(
               controller: _password,
               label: 'Password',
@@ -2377,7 +2428,36 @@ class _AuthScreenState extends State<AuthScreen> {
               ],
               secret: true,
             ),
-            if (!_isSignUp)
+            if (_isSignUp)
+              Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: ListenableBuilder(
+                  listenable: _password,
+                  builder: (_, _) {
+                    final good = _password.text.length >= 8;
+                    return Row(
+                      children: [
+                        Icon(
+                          good
+                              ? Icons.check_circle_rounded
+                              : Icons.circle_outlined,
+                          size: 17,
+                          color: good ? AppColors.ink : AppColors.muted,
+                        ),
+                        const SizedBox(width: 7),
+                        Text(
+                          'At least 8 characters',
+                          style: TextStyle(
+                            color: good ? AppColors.ink : AppColors.muted,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              )
+            else
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton(
@@ -2389,8 +2469,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
               ),
             if (_error != null) ...[
-              const SizedBox(height: 8),
-              ErrorBanner(message: _error!),
+              const SizedBox(height: 10),
+              Semantics(liveRegion: true, child: ErrorBanner(message: _error!)),
             ],
             const SizedBox(height: 16),
             PrimaryButton(
@@ -2399,7 +2479,7 @@ class _AuthScreenState extends State<AuthScreen> {
               onPressed: _submit,
             ),
             if (SocialAuth.appleAvailable || SocialAuth.googleAvailable) ...[
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   const Expanded(child: Divider()),
@@ -2410,36 +2490,16 @@ class _AuthScreenState extends State<AuthScreen> {
                   const Expanded(child: Divider()),
                 ],
               ),
-              const SizedBox(height: 14),
-              if (SocialAuth.appleAvailable) ...[
-                ProviderButton(
-                  label: 'Continue with Apple',
-                  icon: Icons.apple,
-                  onTap: _loading ? () {} : () => _social(SocialAuth.apple),
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (SocialAuth.googleAvailable)
-                ProviderButton(
-                  label: 'Continue with Google',
-                  icon: CupertinoIcons.globe,
-                  leading: Image.asset(
-                    'assets/images/google_g.png',
-                    width: 20,
-                    height: 20,
-                  ),
-                  onTap: _loading ? () {} : () => _social(SocialAuth.google),
-                ),
+              const SizedBox(height: 12),
+              const ProviderButtons(),
             ],
             if (_isSignUp) ...[
               const SizedBox(height: 16),
               Text(
                 'By creating an account you accept our terms and privacy policy.',
-                textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.muted, fontSize: 13),
               ),
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   TextButton(
                     onPressed: () =>
@@ -2459,26 +2519,103 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     ),
   );
+}
 
-  Future<void> _social(Future<UserCredential> Function() provider) async {
+/// Apple and Google, the ways in that need no typing. On the first page the
+/// email is the last of them.
+class ProviderButtons extends StatefulWidget {
+  const ProviderButtons({super.key, this.first = false, this.email});
+  final bool first;
+  final VoidCallback? email;
+
+  @override
+  State<ProviderButtons> createState() => _ProviderButtonsState();
+}
+
+class _ProviderButtonsState extends State<ProviderButtons> {
+  String? _busy;
+  String? _error;
+
+  Future<void> _enter(
+    String name,
+    Future<UserCredential> Function() provider,
+  ) async {
     setState(() {
-      _loading = true;
+      _busy = name;
       _error = null;
     });
     try {
-      final credential = await provider();
-      final user = credential.user;
+      final user = (await provider()).user;
       if (user != null) {
         await AppRepository.instance.ensureUserProfile(user);
+        if (mounted) await _finishSignIn(context, user);
       }
-      if (mounted && user != null) await _finishSignIn(context, user);
-    } on FirebaseAuthException catch (error) {
-      setState(() => _error = friendlyAuthError(error));
     } catch (error) {
-      setState(() => _error = friendlyAuthError(error));
+      final message = friendlyAuthError(error);
+      // Closing Apple's or Google's own window is not a mistake.
+      if (mounted && message != 'Sign-in was cancelled.') {
+        setState(() => _error = message);
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _busy = null);
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ways = <(String, Widget, VoidCallback)>[
+      if (SocialAuth.appleAvailable)
+        (
+          'Continue with Apple',
+          const Icon(Icons.apple, size: 23),
+          () => _enter('Continue with Apple', SocialAuth.apple),
+        ),
+      if (SocialAuth.googleAvailable)
+        (
+          'Continue with Google',
+          Image.asset('assets/images/google_g.png', width: 20, height: 20),
+          () => _enter('Continue with Google', SocialAuth.google),
+        ),
+      if (widget.email != null)
+        (
+          'Continue with email',
+          const Icon(Icons.mail_outline_rounded, size: 20),
+          widget.email!,
+        ),
+    ];
+    return Column(
+      children: [
+        if (_error != null) ...[
+          ErrorBanner(message: _error!),
+          const SizedBox(height: 10),
+        ],
+        for (final (i, (label, icon, go)) in ways.indexed) ...[
+          if (i > 0) const SizedBox(height: 10),
+          ProviderButton(
+            label: label,
+            leading: icon,
+            strong: widget.first && i == 0,
+            busy: _busy == label,
+            onTap: _busy == null ? go : null,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Our own email first; Firebase's plain one when our server cannot answer, so
+/// nobody is locked out of a new account.
+Future<void> sendVerificationEmail() async {
+  try {
+    await FirebaseFunctions.instanceFor(region: 'me-central1')
+        .httpsCallable('sendPlayUpEmailVerification')
+        .call()
+        .timeout(const Duration(seconds: 12));
+  } catch (_) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) rethrow;
+    await user.sendEmailVerification();
   }
 }
 
@@ -2546,9 +2683,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       _message = null;
     });
     try {
-      await FirebaseFunctions.instanceFor(
-        region: 'me-central1',
-      ).httpsCallable('sendPlayUpEmailVerification').call();
+      await sendVerificationEmail();
       _emailVerificationNotice.value = 'A new verification email was sent.';
     } on FirebaseAuthException catch (error) {
       setState(() => _message = friendlyAuthError(error));
@@ -2572,7 +2707,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
           const SizedBox(height: 32),
           const Text(
             'Verify your email',
-            style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+            style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 10),
           Text(
@@ -2675,7 +2810,7 @@ class _RequiredPasswordChangeScreenState
           const SizedBox(height: 32),
           const Text(
             'Choose your password',
-            style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+            style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Text(
@@ -3027,9 +3162,11 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
           onPressed: () => _paste(controller),
           child: const Text('Paste'),
         ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(courtRadius),
+        ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(courtRadius),
           borderSide: BorderSide(color: colors.outlineVariant),
         ),
       ),
@@ -3052,9 +3189,11 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
         labelText: tr(label),
         hintText: hint == null ? null : tr(hint),
         prefixIcon: Icon(icon),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(courtRadius),
+        ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(courtRadius),
           borderSide: BorderSide(color: colors.outlineVariant),
         ),
       ),
@@ -3101,9 +3240,11 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
           decoration: InputDecoration(
             labelText: tr('City'),
             prefixIcon: const Icon(CupertinoIcons.location),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(courtRadius),
+            ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(courtRadius),
               borderSide: BorderSide(color: colors.outlineVariant),
             ),
           ),
@@ -3132,7 +3273,7 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
           children: [
             const Text(
               'Your contact details',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             const Text(
@@ -3165,7 +3306,7 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
           children: [
             const Text(
               'Venue details',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 16),
             _textField(
@@ -3189,7 +3330,7 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
           children: [
             const Text(
               'Where is the venue?',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -3205,7 +3346,7 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
           children: [
             const Text(
               'Review your request',
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
             CardBox(
@@ -3216,7 +3357,7 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
                     _venueName.text.trim(),
                     style: const TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -3318,7 +3459,7 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
                       'Tell us about the venue',
                       style: TextStyle(
                         fontSize: 19,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -3365,7 +3506,7 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
                   backgroundColor: colors.primary,
                   foregroundColor: colors.onPrimary,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(courtRadius),
                   ),
                 ),
                 child: _submitting
@@ -3383,7 +3524,7 @@ class _SuggestVenueScreenState extends State<SuggestVenueScreen> {
                                   ? 'Request a callback'
                                   : 'Continue')
                             : 'Send suggestion',
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
               ),
             ),
@@ -3459,7 +3600,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ValueListenableBuilder<ThemeMode>(
               valueListenable: ThemeController.mode,
               builder: (context, mode, _) => SegmentBar(
-                labels: const ['Like my phone', 'Light', 'Dark'],
+                labels: const ['Like my phone', 'White', 'Black'],
                 index: ThemeMode.values.indexOf(mode),
                 onChanged: (i) => ThemeController.set(ThemeMode.values[i]),
               ),
@@ -3641,7 +3782,7 @@ class _SupportScreenState extends State<SupportScreen> {
             const SizedBox(height: 20),
             const Text(
               'How can we help?',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 14),
             AppTextField(
@@ -3693,38 +3834,6 @@ class _SupportScreenState extends State<SupportScreen> {
   }
 }
 
-class CourtLinesPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withValues(alpha: .16)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    canvas.drawRect(
-      Rect.fromLTWH(
-        size.width * .14,
-        size.height * .18,
-        size.width * .72,
-        size.height * .64,
-      ),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(size.width * .5, size.height * .18),
-      Offset(size.width * .5, size.height * .82),
-      paint,
-    );
-    canvas.drawCircle(
-      Offset(size.width * .5, size.height * .5),
-      size.width * .12,
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
 String _sportPreviewImage(Court court) {
   final sport = '${court.sport} ${court.subtitle}'.toLowerCase();
   if (sport.contains('football') || sport.contains('soccer')) {
@@ -3773,11 +3882,6 @@ class SearchBox extends StatelessWidget {
                 icon: const Icon(CupertinoIcons.clear_circled_solid),
               )
             : null,
-        filled: true,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
       ),
     );
   }
@@ -3858,7 +3962,6 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return TextField(
       controller: controller,
       obscureText: obscureText,
@@ -3874,20 +3977,6 @@ class AppTextField extends StatelessWidget {
         labelText: tr(label),
         prefixIcon: Icon(icon),
         suffixIcon: suffixIcon,
-        filled: true,
-        fillColor: scheme.surface,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: scheme.outlineVariant),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: AppColors.purple, width: 2),
-        ),
       ),
     );
   }
@@ -3904,85 +3993,14 @@ class ErrorBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.danger.withValues(alpha: .1),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.danger.withValues(alpha: .3)),
+        borderRadius: BorderRadius.circular(courtRadius),
+        border: Border.all(color: AppColors.danger),
       ),
       child: Text(
         message,
-        style: const TextStyle(
-          color: AppColors.danger,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-/// Lively branded banner shown on the auth screens (image + gradient + brand).
-class AuthHeroBanner extends StatelessWidget {
-  const AuthHeroBanner({super.key, required this.caption});
-
-  final String caption;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: SizedBox(
-        height: 156,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset('assets/images/auth_hero.jpg', fit: BoxFit.cover),
-            // Branded purple + legibility scrim over the photo.
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xE67B3FF2),
-                    Color(0x998B5CF6),
-                    Color(0xE6120826),
-                  ],
-                  stops: [0.0, 0.45, 1.0],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: const [
-                      PlayUpMark(size: 26),
-                      SizedBox(width: 8),
-                      Text(
-                        'PlayUp',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    caption,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 22,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.error,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );
@@ -3993,54 +4011,50 @@ class ProviderButton extends StatelessWidget {
   const ProviderButton({
     super.key,
     required this.label,
-    required this.icon,
+    required this.leading,
     required this.onTap,
-    this.leading,
+    this.strong = false,
+    this.busy = false,
   });
 
   final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  /// Optional custom logo widget shown instead of [icon] (e.g. Google mark).
-  final Widget? leading;
+  final Widget leading;
+  final VoidCallback? onTap;
+  final bool strong;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        height: 58,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.38),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white24),
+    final face = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 24,
+          child: Center(child: busy ? const BallLoader(size: 22) : leading),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            leading ?? Icon(icon, size: 19, color: Colors.white),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
-                ),
-              ),
+        const SizedBox(width: 10),
+        Flexible(child: Text(label, textAlign: TextAlign.center)),
+      ],
+    );
+    void tap() {
+      HapticFeedback.selectionClick();
+      onTap?.call();
+    }
+
+    const size = Size(double.infinity, 54);
+    return Press(
+      enabled: onTap != null,
+      child: strong
+          ? FilledButton(
+              style: FilledButton.styleFrom(minimumSize: size),
+              onPressed: onTap == null ? null : tap,
+              child: face,
+            )
+          : OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: size),
+              onPressed: onTap == null ? null : tap,
+              child: face,
             ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -4059,46 +4073,26 @@ class SettingsTile extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.line)),
+      ),
       child: Material(
-        color: colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: colors.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
+        type: MaterialType.transparency,
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 8,
-          ),
-          leading: Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: colors.primaryContainer.withValues(alpha: .5),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: colors.primary, size: 22),
-          ),
+          contentPadding: const EdgeInsets.symmetric(vertical: 6),
+          leading: Icon(icon, color: AppColors.ink, size: 24),
           title: Text(
             title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           subtitle: subtitle == null
               ? null
               : Text(
                   subtitle!,
-                  style: TextStyle(
-                    color: colors.onSurfaceVariant,
-                    fontSize: 13,
-                  ),
+                  style: TextStyle(color: AppColors.muted, fontSize: 14),
                 ),
-          trailing: Icon(
-            Icons.chevron_right_rounded,
-            color: colors.onSurfaceVariant,
-          ),
+          trailing: Icon(Icons.chevron_right_rounded, color: AppColors.muted),
           onTap: onTap,
         ),
       ),
@@ -4167,7 +4161,7 @@ class LevelBadge extends StatelessWidget {
         text,
         style: TextStyle(
           color: AppColors.gold,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
           fontSize: size * .34,
         ),
       ),
@@ -4236,7 +4230,7 @@ class DarkGradient extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF07110E), AppColors.dark, Color(0xFF0B1628)],
+          colors: [Color(0xFF000000), AppColors.dark, Color(0xFF000000)],
         ),
       ),
       child: child,

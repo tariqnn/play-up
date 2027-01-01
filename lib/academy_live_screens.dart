@@ -4,12 +4,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'design_system.dart' show courtRadius;
 import 'ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'academy_service.dart';
 import 'academy_profile_data.dart';
 import 'booking_presentation.dart';
+import 'more_screens3.dart' show quietTile;
 import 'package:intl/intl.dart';
 
 class LiveCourtManagementScreen extends StatelessWidget {
@@ -397,6 +399,7 @@ class _CourtLocationPickerState extends State<_CourtLocationPicker> {
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.playup.playup',
+          tileBuilder: quietTile,
         ),
         MarkerLayer(
           markers: [
@@ -875,7 +878,7 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
                 children: [
                   if (imageUrl.isNotEmpty)
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(courtRadius),
                       child: CachedNetworkImage(
                         imageUrl: imageUrl,
                         height: 150,
@@ -892,7 +895,7 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
                         color: Theme.of(
                           context,
                         ).colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(courtRadius),
                       ),
                       child: const Icon(
                         Icons.fitness_center_outlined,
@@ -1106,7 +1109,7 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(courtRadius),
               ),
               child: Row(
                 children: [
@@ -1158,7 +1161,7 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
             Card(
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(courtRadius),
                 side: BorderSide(
                   color: Theme.of(context).colorScheme.outlineVariant,
                 ),
@@ -1296,7 +1299,7 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
                 clipBehavior: Clip.antiAlias,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(courtRadius),
                   side: BorderSide(
                     color: Theme.of(context).colorScheme.outlineVariant,
                   ),
@@ -1318,7 +1321,7 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
                                     .toString(),
                                 fit: BoxFit.cover,
                                 errorWidget: (_, _, _) => const ColoredBox(
-                                  color: Color(0xFFE8F2EA),
+                                  color: Color(0xFFEDEDED),
                                   child: Icon(
                                     Icons.fitness_center_outlined,
                                     size: 30,
@@ -1326,7 +1329,7 @@ class _AcademyProfileEditorState extends State<_AcademyProfileEditor> {
                                 ),
                               )
                             : const ColoredBox(
-                                color: Color(0xFFE8F2EA),
+                                color: Color(0xFFEDEDED),
                                 child: Center(
                                   child: Icon(
                                     Icons.fitness_center_outlined,
@@ -1539,7 +1542,7 @@ class _AcademyImageGalleryEditorState
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(courtRadius),
         side: BorderSide(color: colors.outlineVariant),
       ),
       child: Padding(
@@ -1582,7 +1585,7 @@ class _AcademyImageGalleryEditorState
                 padding: const EdgeInsets.symmetric(vertical: 18),
                 decoration: BoxDecoration(
                   color: colors.surfaceContainerHighest.withValues(alpha: .55),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(courtRadius),
                 ),
                 child: Text(widget.emptyMessage, textAlign: TextAlign.center),
               )
@@ -1616,7 +1619,7 @@ class _AcademyImageGalleryEditorState
                     return SizedBox(
                       width: 136,
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(courtRadius),
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -1668,7 +1671,7 @@ class _PackageFactChip extends StatelessWidget {
       color: Theme.of(
         context,
       ).colorScheme.primaryContainer.withValues(alpha: .62),
-      borderRadius: BorderRadius.circular(30),
+      borderRadius: BorderRadius.circular(courtRadius),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -2041,13 +2044,13 @@ class _AcademyCoverEditorState extends State<_AcademyCoverEditor> {
       ),
       const SizedBox(height: 8),
       ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(courtRadius),
         child: SizedBox(
           width: double.infinity,
           height: 170,
           child: _url.isEmpty
               ? const ColoredBox(
-                  color: Color(0xFF17251D),
+                  color: Color(0xFF0A0A0A),
                   child: Center(
                     child: Icon(
                       Icons.photo_outlined,
@@ -2061,7 +2064,7 @@ class _AcademyCoverEditorState extends State<_AcademyCoverEditor> {
                   fit: BoxFit.cover,
                   alignment: const Alignment(0, -0.12),
                   errorWidget: (_, _, _) => const ColoredBox(
-                    color: Color(0xFF17251D),
+                    color: Color(0xFF0A0A0A),
                     child: Center(
                       child: Icon(
                         Icons.broken_image_outlined,

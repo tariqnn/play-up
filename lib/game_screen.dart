@@ -422,135 +422,74 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tint = sportColor(game.sport);
     final left = game.startUtc?.difference(DateTime.now());
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topEnd,
-          end: AlignmentDirectional.bottomStart,
-          colors: [Color.lerp(AppColors.dark2, tint, .42)!, AppColors.dark],
-          stops: const [0, .62],
-        ),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
-      ),
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
+    final link = MapLinks.googleDirections(
+      name: game.court,
+      latitude: game.latitude,
+      longitude: game.longitude,
+    );
+    return ClipRect(
       child: SafeArea(
         bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleIconButton(
-                  icon: Icons.arrow_back_rounded,
-                  dark: true,
-                  tooltip: tr('Back'),
-                  onTap: () => Navigator.of(context).pop(),
-                ),
-                const Spacer(),
-                CircleIconButton(
-                  icon: Icons.ios_share_rounded,
-                  dark: true,
-                  tooltip: tr('Share'),
-                  onTap: () => shareGame(game),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Icon(sportIcon(game.sport), color: Colors.white, size: 20),
-                const SizedBox(width: 7),
-                Text(
-                  game.sport,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const Spacer(),
-                if (left != null && !game.cancelled)
-                  Text(
-                    game.status == 'completed' ? 'Played' : startsInLabel(left),
-                    style: const TextStyle(
-                      color: AppColors.lime,
-                      fontWeight: FontWeight.w700,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 54),
+                    child: GameHero(
+                      game: game,
+                      above: [
+                        game.sport,
+                        if (left != null && !game.cancelled)
+                          game.status == 'completed'
+                              ? 'Played'
+                              : startsInLabel(left),
+                      ].join(' · '),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text.asWritten(game.title, style: display(27, color: Colors.white)),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: gameTags(game, onDark: true),
-            ),
-            const SizedBox(height: 18),
-            _HeroLine(icon: Icons.schedule_rounded, text: game.time),
-            const SizedBox(height: 10),
-            _HeroLine(
-              icon: Icons.place_rounded,
-              text: game.court,
-              action: 'Directions',
-              onTap: () {
-                final link = MapLinks.googleDirections(
-                  name: game.court,
-                  latitude: game.latitude,
-                  longitude: game.longitude,
-                );
-                if (link != null) openLink(context, link);
-              },
-            ),
-          ],
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: tr('Back'),
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.raised,
+                        ),
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: tr('Share'),
+                        style: IconButton.styleFrom(
+                          backgroundColor: AppColors.raised,
+                        ),
+                        onPressed: () => shareGame(game),
+                        icon: const Icon(Icons.ios_share_rounded, size: 21),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Wrap(spacing: 16, runSpacing: 8, children: gameTags(game)),
+              const SizedBox(height: 18),
+              if (link != null && !game.cancelled)
+                SecondaryButton(
+                  label: 'Directions',
+                  icon: Icons.directions_rounded,
+                  onPressed: () => openLink(context, link),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
-}
-
-class _HeroLine extends StatelessWidget {
-  const _HeroLine({
-    required this.icon,
-    required this.text,
-    this.action,
-    this.onTap,
-  });
-  final IconData icon;
-  final String text;
-  final String? action;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    child: Row(
-      children: [
-        Icon(icon, size: 19, color: const Color(0xFFCBD2EE)),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        if (action != null)
-          Text(
-            action!,
-            style: const TextStyle(
-              color: AppColors.lime,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-      ],
-    ),
-  );
 }
 
 /// The players on a court: one side per team, with open places to fill.
@@ -592,11 +531,9 @@ class LineUp extends StatelessWidget {
         ? game.teamB
         : game.playerIds.where((id) => !a.contains(id)).toList();
     return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(courtRadius),
       child: CustomPaint(
-        painter: _CourtPainter(
-          Color.lerp(AppColors.dark2, sportColor(game.sport), .3)!,
-        ),
+        painter: _CourtPainter(AppColors.panel),
         child: Directionality(
           textDirection: TextDirection.ltr,
           child: Column(
@@ -640,7 +577,7 @@ class LineUp extends StatelessWidget {
                 onTap: () =>
                     PlayerSheet.show(context, ids[i], game.nameOf(ids[i])),
               )
-            : _Player(name: '', color: AppColors.lime, onTap: onInvite),
+            : _Player(name: '', color: Colors.white, onTap: onInvite),
     ],
   );
 }
@@ -654,7 +591,7 @@ class _Side extends StatelessWidget {
     name,
     textAlign: TextAlign.center,
     style: const TextStyle(
-      color: Color(0xFFCBD2EE),
+      color: AppColors.onDark,
       fontWeight: FontWeight.w700,
       fontSize: 12.5,
     ),
@@ -671,7 +608,7 @@ class _Player extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: onTap != null,
     child: InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(courtRadius),
       onTap: onTap,
       child: SizedBox(
         width: 66,
@@ -726,7 +663,7 @@ class _CourtPainter extends CustomPainter {
       ..drawRRect(
         RRect.fromRectAndRadius(
           (Offset.zero & size).deflate(7),
-          const Radius.circular(18),
+          const Radius.circular(3),
         ),
         line,
       )
@@ -779,8 +716,8 @@ class ScoreCard extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          gradient: AppColors.nightGradient,
-          borderRadius: BorderRadius.circular(24),
+          color: AppColors.panel,
+          borderRadius: BorderRadius.circular(courtRadius),
         ),
         child: Column(
           children: [
@@ -800,7 +737,7 @@ class ScoreCard extends StatelessWidget {
                     ? 'First pick who played with whom.'
                     : 'The host picks the teams first, then you can add the score.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFFCBD2EE)),
+                style: const TextStyle(color: AppColors.onDark),
               ),
               if (game.hasTeams || hosting) ...[
                 const SizedBox(height: 16),
@@ -821,11 +758,7 @@ class ScoreCard extends StatelessWidget {
                     Expanded(child: _Side(iAmA ? 'Team A (you)' : 'Team A')),
                     Text(
                       '${score['teamAScore']} : ${score['teamBScore']}',
-                      style: display(
-                        38,
-                        color: Colors.white,
-                        weight: FontWeight.w800,
-                      ),
+                      style: digits(64, color: Colors.white),
                     ),
                     Expanded(child: _Side(iAmA ? 'Team B' : 'Team B (you)')),
                   ],
@@ -844,19 +777,19 @@ class ScoreCard extends StatelessWidget {
                       'Rating ${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}',
                   ].join(' · '),
                   style: const TextStyle(
-                    color: AppColors.lime,
+                    color: Colors.white,
                     fontWeight: FontWeight.w700,
                   ),
                 )
               else if (sentByMySide)
                 const Text(
                   'Waiting for the other team to confirm',
-                  style: TextStyle(color: Color(0xFFCBD2EE)),
+                  style: TextStyle(color: AppColors.onDark),
                 )
               else ...[
                 const Text(
                   'Is this the right score?',
-                  style: TextStyle(color: Color(0xFFCBD2EE)),
+                  style: TextStyle(color: AppColors.onDark),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -1056,7 +989,7 @@ class MvpCard extends StatelessWidget {
                     if (mine != null && votes[id] != null)
                       CircleAvatar(
                         radius: 10,
-                        backgroundColor: AppColors.violetFill,
+                        backgroundColor: AppColors.ink,
                         child: Text(
                           '${votes[id]}',
                           style: const TextStyle(
@@ -1168,7 +1101,8 @@ class _TeamsSheetState extends State<TeamsSheet> {
 
   double _average(List<String> team) => team.isEmpty
       ? 0
-      : team.fold<double>(0, (total, id) => total + _ratings![id]!) / team.length;
+      : team.fold<double>(0, (total, id) => total + _ratings![id]!) /
+            team.length;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
@@ -1781,7 +1715,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                 child: SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   value: _ranked,
-                  activeTrackColor: AppColors.violetFill,
+                  activeTrackColor: AppColors.ink,
                   onChanged: (value) => setState(() => _ranked = value),
                   title: Text('Ranked game', style: display(15)),
                   subtitle: Text(
@@ -1848,7 +1782,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
               child: Row(
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(courtRadius),
                     child: SizedBox.square(
                       dimension: 62,
                       child: SportPicture(

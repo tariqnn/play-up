@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'design_system.dart' show courtRadius;
 import 'ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'academy_profile_data.dart';
@@ -404,7 +405,7 @@ class _CommunityOwnerStudioState extends State<CommunityOwnerStudio> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(courtRadius),
               child: SizedBox(
                 height: 220,
                 child: Stack(
@@ -454,14 +455,14 @@ class _CommunityOwnerStudioState extends State<CommunityOwnerStudio> {
                             ),
                             decoration: BoxDecoration(
                               color: colors.primary,
-                              borderRadius: BorderRadius.circular(30),
+                              borderRadius: BorderRadius.circular(courtRadius),
                             ),
                             child: const Text(
                               'COMMUNITY PAGE',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 10,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
                                 letterSpacing: 1.1,
                               ),
                             ),
@@ -476,7 +477,7 @@ class _CommunityOwnerStudioState extends State<CommunityOwnerStudio> {
                             style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(
                                   color: Colors.white,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                 ),
                           ),
                           const SizedBox(height: 2),
@@ -714,7 +715,7 @@ class _CommunityEditorSection extends StatelessWidget {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(courtRadius),
         side: BorderSide(color: colors.outlineVariant),
       ),
       child: Padding(
@@ -729,7 +730,7 @@ class _CommunityEditorSection extends StatelessWidget {
                   height: 38,
                   decoration: BoxDecoration(
                     color: colors.primaryContainer,
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(courtRadius),
                   ),
                   child: Icon(icon, color: colors.primary, size: 21),
                 ),
@@ -782,7 +783,7 @@ class _CommunityGalleryEditor extends StatelessWidget {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(courtRadius),
         side: BorderSide(color: colors.outlineVariant),
       ),
       child: Padding(
@@ -836,7 +837,7 @@ class _CommunityGalleryEditor extends StatelessWidget {
                       fit: StackFit.expand,
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(courtRadius),
                           child: Image.network(
                             imageUrls[index],
                             fit: BoxFit.cover,

@@ -34,7 +34,7 @@ class AdminPanelScreen extends StatelessWidget {
                 children: [
                   const Icon(
                     CupertinoIcons.lock_shield_fill,
-                    color: AppColors.gold,
+                    color: Colors.white,
                     size: 30,
                   ),
                   const SizedBox(width: 14),
@@ -128,7 +128,7 @@ class _AdminTile extends StatelessWidget {
       child: CardBox(
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(courtRadius),
           child: Row(
             children: [
               Container(
@@ -136,7 +136,7 @@ class _AdminTile extends StatelessWidget {
                 height: 46,
                 decoration: BoxDecoration(
                   color: AppColors.purple.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(courtRadius),
                 ),
                 child: Icon(icon, color: AppColors.purple),
               ),
@@ -147,7 +147,7 @@ class _AdminTile extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(fontWeight: FontWeight.w900),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     Text(
                       subtitle,
@@ -157,7 +157,7 @@ class _AdminTile extends StatelessWidget {
                 ),
               ),
               Icon(
-                CupertinoIcons.chevron_right,
+                Icons.chevron_right_rounded,
                 color: AppColors.muted,
                 size: 18,
               ),
@@ -224,7 +224,7 @@ class AdminCollectionScreen extends StatelessWidget {
                     'Create test court',
                     style: TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -238,7 +238,7 @@ class AdminCollectionScreen extends StatelessWidget {
                     'Add court',
                     style: TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -252,7 +252,7 @@ class AdminCollectionScreen extends StatelessWidget {
                 'Add',
                 style: TextStyle(
                   color: Colors.white,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -301,7 +301,7 @@ class AdminCollectionScreen extends StatelessWidget {
                                     Text(
                                       (doc.data()[titleKey] ?? '—').toString(),
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
                                     Text(
@@ -585,7 +585,7 @@ class _CollectionEditorState extends State<_CollectionEditor> {
           children: [
             Text(
               widget.doc == null ? 'New entry' : 'Edit entry',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 16),
             for (final f in widget.fields) ...[
@@ -627,7 +627,7 @@ class _CollectionEditorState extends State<_CollectionEditor> {
                   activeThumbColor: AppColors.purple,
                   title: const Text(
                     'Featured',
-                    style: TextStyle(fontWeight: FontWeight.w900),
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   onChanged: (v) => setState(() => _featured = v),
                 ),
@@ -680,7 +680,7 @@ class _PresetPicker extends StatelessWidget {
                   height: 52,
                   decoration: BoxDecoration(
                     color: colorFor?.call(key) ?? AppColors.background,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(courtRadius),
                     border: Border.all(
                       color: selected == key
                           ? AppColors.purple
@@ -717,7 +717,7 @@ class _ErrorCard extends StatelessWidget {
           const SizedBox(height: 10),
           const Text(
             'Could not load data',
-            style: TextStyle(fontWeight: FontWeight.w900),
+            style: TextStyle(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
@@ -887,7 +887,7 @@ class AdminUsersScreen extends StatelessWidget {
                                       (doc.data()['displayName'] ?? 'Player')
                                           .toString(),
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
                                     Text(
@@ -904,7 +904,7 @@ class AdminUsersScreen extends StatelessWidget {
                               Text(
                                 'Lv ${doc.data()['level'] ?? 1}',
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                   color: AppColors.purple,
                                 ),
                               ),

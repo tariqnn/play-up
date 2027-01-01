@@ -332,7 +332,7 @@ class InviteSheet extends StatelessWidget {
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
               color: AppColors.dark,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(courtRadius),
             ),
             child: Row(
               children: [
@@ -349,7 +349,7 @@ class InviteSheet extends StatelessWidget {
                       const SizedBox(height: 4),
                       const Text(
                         'Scan to get the app',
-                        style: TextStyle(color: Color(0xFFA3ACCC)),
+                        style: TextStyle(color: AppColors.onDark),
                       ),
                     ],
                   ),
@@ -358,7 +358,7 @@ class InviteSheet extends StatelessWidget {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(courtRadius),
                   ),
                   child: QrImageView(
                     data: _link,
@@ -700,8 +700,8 @@ class _Composer extends StatelessWidget {
           tooltip: tr('Send'),
           onPressed: sending ? null : onSend,
           style: IconButton.styleFrom(
-            backgroundColor: AppColors.violetFill,
-            foregroundColor: Colors.white,
+            backgroundColor: AppColors.ink,
+            foregroundColor: AppColors.onInk,
             minimumSize: const Size.square(50),
           ),
           icon: const Icon(Icons.arrow_upward_rounded),
@@ -785,9 +785,7 @@ class _Messages extends StatelessWidget {
                         constraints: const BoxConstraints(maxWidth: 420),
                         padding: const EdgeInsets.fromLTRB(14, 10, 14, 9),
                         decoration: BoxDecoration(
-                          color: mine
-                              ? AppColors.violetFill
-                              : AppColors.surface,
+                          color: mine ? AppColors.ink : AppColors.surface,
                           border: mine
                               ? null
                               : Border.all(color: AppColors.line),
@@ -816,7 +814,7 @@ class _Messages extends StatelessWidget {
                             SelectableText(
                               message['body']?.toString() ?? '',
                               style: TextStyle(
-                                color: mine ? Colors.white : AppColors.ink,
+                                color: mine ? AppColors.onInk : AppColors.ink,
                                 fontSize: 15.5,
                                 height: 1.4,
                               ),
@@ -826,7 +824,7 @@ class _Messages extends StatelessWidget {
                                 DateFormat.jm().format(time),
                                 style: TextStyle(
                                   color: mine
-                                      ? Colors.white.withValues(alpha: .78)
+                                      ? AppColors.onInk.withValues(alpha: .7)
                                       : AppColors.muted,
                                   fontSize: 11.5,
                                 ),

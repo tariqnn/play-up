@@ -122,24 +122,24 @@ class _CommunityGroupCard extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: wide ? double.infinity : 286,
     child: InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(courtRadius),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => _CommunityGroupScreen(group: group)),
       ),
       child: CardBox(
         padding: EdgeInsets.zero,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(courtRadius),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(group.image, fit: BoxFit.cover),
+              SportPicture(url: 'asset:${group.image}', sport: group.sport),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Colors.black87],
+                    colors: [Colors.transparent, Color(0xF2000000)],
                   ),
                 ),
               ),
@@ -149,7 +149,7 @@ class _CommunityGroupCard extends StatelessWidget {
                 bottom: 12,
                 child: Row(
                   children: [
-                    Icon(group.icon, color: Colors.white, size: 22),
+                    BallDot(sport: group.sport, size: 30),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -159,24 +159,24 @@ class _CommunityGroupCard extends StatelessWidget {
                             group.name,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                               fontSize: 16,
                             ),
                           ),
                           Text(
-                            '${group.sport} | ${group.description}',
+                            group.description,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white70,
-                              fontSize: 11,
+                              fontSize: 13,
                             ),
                           ),
                         ],
                       ),
                     ),
                     const Icon(
-                      CupertinoIcons.chevron_right,
+                      Icons.chevron_right_rounded,
                       color: Colors.white,
                       size: 16,
                     ),
@@ -257,7 +257,7 @@ class _CommunityGroupScreen extends StatelessWidget {
                 PageTopBar(title: name, onBack: () => Navigator.pop(context)),
                 const SizedBox(height: 14),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(courtRadius),
                   child: SizedBox(
                     height: 185,
                     width: double.infinity,
@@ -265,20 +265,25 @@ class _CommunityGroupScreen extends StatelessWidget {
                       fit: StackFit.expand,
                       children: [
                         if (cover.isEmpty)
-                          Image.asset(group.image, fit: BoxFit.cover)
+                          SportPicture(
+                            url: 'asset:${group.image}',
+                            sport: group.sport,
+                          )
                         else
                           Image.network(
                             cover,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                Image.asset(group.image, fit: BoxFit.cover),
+                            errorBuilder: (_, _, _) => SportPicture(
+                              url: 'asset:${group.image}',
+                              sport: group.sport,
+                            ),
                           ),
                         const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: [Colors.transparent, Colors.black87],
+                              colors: [Colors.transparent, Color(0xF2000000)],
                             ),
                           ),
                         ),
@@ -290,7 +295,7 @@ class _CommunityGroupScreen extends StatelessWidget {
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 22,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -307,14 +312,14 @@ class _CommunityGroupScreen extends StatelessWidget {
                       itemCount: gallery.length,
                       separatorBuilder: (_, _) => const SizedBox(width: 10),
                       itemBuilder: (context, index) => ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(courtRadius),
                         child: AspectRatio(
                           aspectRatio: 1.25,
                           child: Image.network(
                             gallery[index],
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => const ColoredBox(
-                              color: Color(0xFFE9EFEA),
+                              color: Color(0xFFEDEDED),
                               child: Icon(Icons.broken_image_outlined),
                             ),
                           ),
@@ -417,7 +422,7 @@ class _CommunityGroupScreen extends StatelessWidget {
                                           height: 58,
                                           child: image.isEmpty
                                               ? ColoredBox(
-                                                  color: Color(0xFFE9EFEA),
+                                                  color: Color(0xFFEDEDED),
                                                   child: Icon(
                                                     Icons.event_outlined,
                                                     color: AppColors.green,
@@ -448,7 +453,7 @@ class _CommunityGroupScreen extends StatelessWidget {
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
-                                            fontWeight: FontWeight.w900,
+                                            fontWeight: FontWeight.w800,
                                             fontSize: 15,
                                           ),
                                         ),
@@ -919,7 +924,7 @@ class _AcademyModeDashboardState extends State<AcademyModeDashboard> {
                           'Academy profile',
                           'Photos, details and programs',
                           CupertinoIcons.building_2_fill,
-                          const Color(0xFF167A48),
+                          const Color(0xFF6E6E6E),
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) =>
@@ -932,7 +937,7 @@ class _AcademyModeDashboardState extends State<AcademyModeDashboard> {
                           'Courts',
                           'Prices and availability',
                           CupertinoIcons.sportscourt,
-                          const Color(0xFF216B9A),
+                          const Color(0xFF6E6E6E),
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const LiveCourtManagementScreen(),
@@ -944,7 +949,7 @@ class _AcademyModeDashboardState extends State<AcademyModeDashboard> {
                           'Events',
                           'Publish activities',
                           CupertinoIcons.calendar,
-                          const Color(0xFF9A5B12),
+                          const Color(0xFF6E6E6E),
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const EventManagementScreen(),
@@ -956,7 +961,7 @@ class _AcademyModeDashboardState extends State<AcademyModeDashboard> {
                           'Your team',
                           'Staff and permissions',
                           CupertinoIcons.person_2_fill,
-                          const Color(0xFF7453A6),
+                          const Color(0xFF6E6E6E),
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) =>
@@ -969,7 +974,7 @@ class _AcademyModeDashboardState extends State<AcademyModeDashboard> {
                           'Offers',
                           'Rewards for players',
                           CupertinoIcons.gift,
-                          const Color(0xFFB14C68),
+                          const Color(0xFF6E6E6E),
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const OffersManagementScreen(),
@@ -981,7 +986,7 @@ class _AcademyModeDashboardState extends State<AcademyModeDashboard> {
                           'Tournaments',
                           'Create a competition',
                           CupertinoIcons.flag_fill,
-                          const Color(0xFFB14C68),
+                          const Color(0xFF6E6E6E),
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const CreateTournamentScreen(),
@@ -993,7 +998,7 @@ class _AcademyModeDashboardState extends State<AcademyModeDashboard> {
                           'Reports',
                           'Bookings and revenue',
                           CupertinoIcons.chart_bar_alt_fill,
-                          const Color(0xFF216B9A),
+                          const Color(0xFF6E6E6E),
                           () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) =>
@@ -1078,7 +1083,7 @@ class _OwnerActionCard extends StatelessWidget {
       elevation: 0,
       color: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(courtRadius),
         side: BorderSide(color: colors.outlineVariant.withValues(alpha: .65)),
       ),
       child: InkWell(
@@ -1093,7 +1098,7 @@ class _OwnerActionCard extends StatelessWidget {
                 height: 38,
                 decoration: BoxDecoration(
                   color: action.color.withValues(alpha: .11),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(courtRadius),
                 ),
                 child: Icon(action.icon, color: action.color, size: 21),
               ),
@@ -1142,8 +1147,8 @@ class _OwnerAcademyHero extends StatelessWidget {
         height: 174,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: const Color(0xFF123927),
-          borderRadius: BorderRadius.circular(24),
+          color: const Color(0xFF141414),
+          borderRadius: BorderRadius.circular(courtRadius),
         ),
         child: Stack(
           fit: StackFit.expand,
@@ -1159,7 +1164,7 @@ class _OwnerAcademyHero extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.centerRight,
                   end: Alignment.centerLeft,
-                  colors: [Color(0x1A10271C), Color(0xE610271C)],
+                  colors: [Color(0x1A000000), Color(0xE6000000)],
                 ),
               ),
             ),
@@ -1176,14 +1181,14 @@ class _OwnerAcademyHero extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: green.withValues(alpha: .96),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(courtRadius),
                     ),
                     child: const Text(
                       'OWNER STUDIO',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 10,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: 1.1,
                       ),
                     ),
@@ -1195,7 +1200,7 @@ class _OwnerAcademyHero extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       color: Colors.white,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -1269,7 +1274,7 @@ class LiveAcademyDashboardSummary extends StatelessWidget {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 20,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -1348,7 +1353,7 @@ class _OwnerMetric extends StatelessWidget {
           const Spacer(),
           Text(
             value,
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
           ),
           Text(label, style: TextStyle(color: AppColors.muted, fontSize: 12)),
         ],
@@ -1369,7 +1374,7 @@ class CourtManagementScreen extends StatelessWidget {
         icon: const Icon(CupertinoIcons.add, color: Colors.white),
         label: const Text(
           'Add Court',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
         ),
       ),
       body: AppScrollPage(
@@ -1408,7 +1413,7 @@ class CourtManagementScreen extends StatelessWidget {
                                     Text(
                                       court.name,
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
                                     Text(
@@ -1461,7 +1466,7 @@ class CourtManagementScreen extends StatelessWidget {
           children: [
             Text(
               name == null ? 'Add Court' : 'Edit Court',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 16),
             AppTextField(
@@ -1542,7 +1547,7 @@ class _BookingManagementScreenState extends State<BookingManagementScreen> {
                             Text(
                               booking.$1,
                               style: const TextStyle(
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             Text(
@@ -1570,7 +1575,7 @@ class _BookingManagementScreenState extends State<BookingManagementScreen> {
                           child: const Text(
                             'Check in',
                             style: TextStyle(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                               fontSize: 12,
                             ),
                           ),
@@ -1580,7 +1585,7 @@ class _BookingManagementScreenState extends State<BookingManagementScreen> {
                           _tab == 1 ? 'Confirmed' : 'Done',
                           style: TextStyle(
                             color: AppColors.green,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                             fontSize: 12,
                           ),
                         ),

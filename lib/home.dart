@@ -7,7 +7,6 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'catalog.dart';
-import 'games_domain.dart';
 import 'location_service.dart';
 import 'main.dart';
 import 'more_screens.dart';
@@ -176,6 +175,7 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
+/// The tabs. A ball rolls along the line to the one that is open.
 class _TabBar extends StatelessWidget {
   const _TabBar({
     required this.tabs,
@@ -186,67 +186,98 @@ class _TabBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onSelect;
 
+  static const _ball = 15.0;
+
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: AppColors.surface,
-      border: Border(top: BorderSide(color: AppColors.line)),
-    ),
+  Widget build(BuildContext context) => ColoredBox(
+    color: AppColors.background,
     child: SafeArea(
       top: false,
       child: SizedBox(
-        height: 66,
-        child: Row(
-          children: [
-            for (var i = 0; i < tabs.length; i++)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: i == index,
-                  child: InkResponse(
-                    onTap: () => onSelect(i),
-                    radius: 44,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOut,
-                          width: 52,
-                          height: 31,
-                          decoration: BoxDecoration(
-                            color: i == index
-                                ? AppColors.violetFill
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Icon(
-                            i == index ? tabs[i].$2 : tabs[i].$1,
-                            size: 23,
-                            color: i == index ? Colors.white : AppColors.muted,
+        height: 72,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final part = box.maxWidth / tabs.length;
+            final ltr = Directionality.of(context) == TextDirection.ltr;
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: _ball - 1,
+                  child: Container(height: 1, color: AppColors.line),
+                ),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: index.toDouble()),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 620),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, at, child) {
+                    final x = part * (at + .5);
+                    return PositionedDirectional(
+                      start: x - _ball / 2,
+                      top: 0,
+                      child: Transform.rotate(
+                        // A ball turns as far as it travels.
+                        angle: x / (_ball / 2) * (ltr ? 1 : -1),
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: const BallDot(sport: 'Basketball', size: _ball),
+                ),
+                Positioned.fill(
+                  top: _ball,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < tabs.length; i++)
+                        Expanded(
+                          child: Semantics(
+                            button: true,
+                            selected: i == index,
+                            child: InkResponse(
+                              onTap: () => onSelect(i),
+                              radius: 40,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    i == index ? tabs[i].$2 : tabs[i].$1,
+                                    size: 24,
+                                    color: i == index
+                                        ? AppColors.ink
+                                        : AppColors.muted,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    tabs[i].$3,
+                                    textScaler: MediaQuery.textScalerOf(
+                                      context,
+                                    ).clamp(maxScaleFactor: 1.15),
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: i == index
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: i == index
+                                          ? AppColors.ink
+                                          : AppColors.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          tabs[i].$3,
-                          textScaler: MediaQuery.textScalerOf(
-                            context,
-                          ).clamp(maxScaleFactor: 1.15),
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: i == index
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            color: i == index ? AppColors.ink : AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
-              ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     ),
@@ -290,10 +321,18 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (context, mine) =>
                   _nextThing(profile, mine.data ?? const []),
             ),
-            const SizedBox(height: 24),
-            _games(profile),
-            const SizedBox(height: 24),
-            _courtStrip(),
+            WithPlace(
+              builder: (_, place) => place != null
+                  ? const SizedBox.shrink()
+                  : const Padding(
+                      padding: EdgeInsets.only(top: 22),
+                      child: PlacePrompt(),
+                    ),
+            ),
+            const SizedBox(height: 30),
+            Rise(index: 2, child: _games(profile)),
+            const SizedBox(height: 32),
+            WithPlace(builder: (_, _) => _courtStrip()),
             _eventStrip(),
             _academyStrip(),
           ],
@@ -327,27 +366,46 @@ class _HomeScreenState extends State<HomeScreen> {
           _NextGame(game: next)
         else
           _FindGame(onTap: () => FindGameSheet.show(context, profile)),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _Action(
-                icon: next != null ? Icons.bolt_rounded : Icons.add_rounded,
-                label: next != null ? 'Find a game' : 'Create a game',
-                onTap: () => next != null
-                    ? FindGameSheet.show(context, profile)
-                    : startGame(context),
+        const SizedBox(height: 22),
+        Rise(
+          index: 1,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.symmetric(
+                horizontal: BorderSide(color: AppColors.line),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _Action(
-                icon: Icons.stadium_rounded,
-                label: 'Book a court',
-                onTap: () => widget.onTabChange(1),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Action(
+                    icon: Icons.radar_rounded,
+                    label: 'Around you',
+                    onTap: () => openPage(context, const RadarScreen()),
+                  ),
+                  VerticalDivider(width: 1, color: AppColors.line),
+                  next != null
+                      ? _Action(
+                          icon: Icons.search_rounded,
+                          label: 'Find a game',
+                          onTap: () => FindGameSheet.show(context, profile),
+                        )
+                      : _Action(
+                          icon: Icons.add_rounded,
+                          label: 'Create a game',
+                          onTap: () => startGame(context),
+                        ),
+                  VerticalDivider(width: 1, color: AppColors.line),
+                  _Action(
+                    icon: Icons.stadium_outlined,
+                    label: 'Book a court',
+                    onTap: () => widget.onTabChange(1),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
         for (final game in toScore) ...[
           const SizedBox(height: 12),
@@ -440,13 +498,7 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }
           return Column(
-            children: [
-              for (final game in games)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: OpenMatchCard(match: game),
-                ),
-            ],
+            children: [for (final game in games) OpenMatchCard(match: game)],
           );
         },
       ),
@@ -465,12 +517,14 @@ class _HomeScreenState extends State<HomeScreen> {
       return Column(
         children: [
           SectionHeader(
-            title: 'Courts near you',
+            title: LocationService.instance.current.value == null
+                ? 'Courts'
+                : 'Courts near you',
             onSeeAll: () => widget.onTabChange(1),
           ),
           const SizedBox(height: 12),
           EdgeStrip(
-            height: 196,
+            height: 216,
             children: [
               for (final court in courts.take(8))
                 CourtCarouselCard(court: court),
@@ -570,7 +624,7 @@ class _PictureCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: AppColors.dark,
-    borderRadius: BorderRadius.circular(22),
+    borderRadius: BorderRadius.circular(courtRadius),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
@@ -584,7 +638,7 @@ class _PictureCard extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 stops: [.1, 1],
-                colors: [Color(0x000B1230), Color(0xF20B1230)],
+                colors: [Color(0x00000000), Color(0xE6000000)],
               ),
             ),
           ),
@@ -605,7 +659,7 @@ class _PictureCard extends StatelessWidget {
                   text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFFCBD2EE)),
+                  style: const TextStyle(color: AppColors.onDark),
                 ),
               ],
             ),
@@ -627,55 +681,55 @@ class _Greeting extends StatelessWidget {
     final first = name.split(' ').first;
     return Row(
       children: [
-        GestureDetector(
-          onTap: onProfile,
-          child: Avatar(
-            name: name.isEmpty ? 'P' : name,
-            size: 50,
-            photoUrl: (profile['photoUrl'] ?? '').toString(),
-          ),
-        ),
-        const SizedBox(width: 12),
         Expanded(
-          child: ValueListenableBuilder<AppLocation?>(
-            valueListenable: LocationService.instance.current,
-            builder: (context, location, _) => InkWell(
-              borderRadius: BorderRadius.circular(10),
+          child: WithPlace(
+            builder: (context, location) => InkWell(
+              borderRadius: BorderRadius.circular(courtRadius),
               onTap: () => openPage(context, const LocationPickerScreen()),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    first.isEmpty ? 'Hello' : 'Hi, $first',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: display(20),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.place_rounded,
-                        size: 15,
-                        color: AppColors.violet,
-                      ),
-                      const SizedBox(width: 3),
-                      Flexible(
-                        child: Text(
-                          location?.label ??
-                              (profile['city'] ?? 'Choose your area')
-                                  .toString(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 13,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      first.isEmpty ? 'Hello' : 'Hi, $first',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: display(18),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Icon(
+                          location?.fromDevice == true
+                              ? Icons.near_me_rounded
+                              : Icons.place_rounded,
+                          size: 15,
+                          color: AppColors.ink,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            location?.label ??
+                                (profile['city'] ?? 'Choose your area')
+                                    .toString(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 13.5,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        Icon(
+                          Icons.expand_more_rounded,
+                          size: 17,
+                          color: AppColors.muted,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -691,16 +745,29 @@ class _Greeting extends StatelessWidget {
                 .length;
             return IconButton(
               tooltip: tr('Notifications'),
-              style: IconButton.styleFrom(backgroundColor: AppColors.surface),
               onPressed: () => openPage(context, const NotificationsScreen()),
               icon: Badge(
                 isLabelVisible: unread > 0,
-                backgroundColor: AppColors.violetFill,
+                backgroundColor: AppColors.ink,
+                textColor: AppColors.onInk,
                 label: Text(unread > 9 ? '9+' : '$unread'),
                 child: const Icon(Icons.notifications_none_rounded),
               ),
             );
           },
+        ),
+        const SizedBox(width: 6),
+        Semantics(
+          button: true,
+          label: tr('Me'),
+          child: GestureDetector(
+            onTap: onProfile,
+            child: Avatar(
+              name: name.isEmpty ? 'P' : name,
+              size: 44,
+              photoUrl: (profile['photoUrl'] ?? '').toString(),
+            ),
+          ),
         ),
       ],
     );
@@ -712,56 +779,61 @@ class _FindGame extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
-      gradient: AppColors.nightGradient,
-      borderRadius: BorderRadius.circular(28),
-    ),
-    child: Stack(
-      children: [
-        const PositionedDirectional(
-          end: -34,
-          top: -8,
-          child: Opacity(opacity: .9, child: PlayUpMark(size: 176)),
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      PositionedDirectional(
+        end: -62,
+        top: -6,
+        child: Rise(
+          by: -160,
+          child: Ball(sport: _sportNow(), size: 216, touch: true),
         ),
-        Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 210,
-                child: Text(
-                  'Want to play?',
-                  style: display(
-                    29,
-                    color: Colors.white,
-                    weight: FontWeight.w800,
-                  ),
-                ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: 64),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Rise(
+              child: Text(
+                'Want to play?',
+                style: display(
+                  46,
+                  weight: FontWeight.w800,
+                ).copyWith(height: 1.02),
+              ).narrow(250),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'We find the game that fits your level, time and place.',
+              style: TextStyle(
+                color: AppColors.muted,
+                fontSize: 15,
+                height: 1.45,
               ),
-              const SizedBox(height: 8),
-              const SizedBox(
-                width: 210,
-                child: Text(
-                  'We find the game that fits your level, time and place.',
-                  style: TextStyle(color: Color(0xFFCBD2EE), height: 1.45),
-                ),
-              ),
-              const SizedBox(height: 20),
-              PrimaryButton(
-                go: true,
-                icon: Icons.bolt_rounded,
-                label: 'Find me a game',
-                onPressed: onTap,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 20),
+            PrimaryButton(label: 'Find me a game', onPressed: onTap),
+          ],
         ),
-      ],
-    ),
+      ),
+    ],
+  );
+
+  /// A different ball each day.
+  static String _sportNow() => const [
+    'Basketball',
+    'Football',
+    'Padel',
+    'Volleyball',
+  ][DateTime.now().day % 4];
+}
+
+extension on Widget {
+  Widget narrow(double width) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: width),
+    child: this,
   );
 }
 
@@ -795,107 +867,173 @@ class _NextGameState extends State<_NextGame> {
   @override
   Widget build(BuildContext context) {
     final game = widget.game;
-    return Material(
-      borderRadius: BorderRadius.circular(28),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topEnd,
-            end: AlignmentDirectional.bottomStart,
-            colors: [
-              Color.lerp(AppColors.dark2, sportColor(game.sport), .45)!,
-              AppColors.dark,
-            ],
-            stops: const [0, .7],
-          ),
-        ),
-        child: InkWell(
-          onTap: () => openPage(context, MatchDetailsScreen(match: game)),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return Press(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openPage(context, MatchDetailsScreen(match: game)),
+        child: GameHero(
+          game: game,
+          above: 'Your next game',
+          below: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(sportIcon(game.sport), color: Colors.white, size: 20),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Your next game',
-                        style: TextStyle(
-                          color: Color(0xFFCBD2EE),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
+                    SpotMeter(joined: game.joined, capacity: game.capacity),
+                    const SizedBox(height: 7),
                     Text(
-                      startsInLabel(game.startUtc!.difference(DateTime.now())),
-                      style: display(14, color: AppColors.lime),
+                      game.full
+                          ? 'Everyone is in'
+                          : game.needed == 1
+                          ? '1 spot left'
+                          : '${game.needed} spots left',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text.asWritten(
-                  game.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: display(
-                    25,
-                    color: Colors.white,
-                    weight: FontWeight.w800,
-                  ),
+              ),
+              IconButton.filled(
+                tooltip: tr('Share'),
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.ink,
+                  foregroundColor: AppColors.onInk,
+                  fixedSize: const Size.square(52),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  '${DateFormat('EEE, d MMM · h:mm a').format(game.startUtc!)}\n${game.court}',
-                  style: const TextStyle(color: Colors.white, height: 1.55),
-                ),
-                const SizedBox(height: 16),
-                SpotMeter(
-                  joined: game.joined,
-                  capacity: game.capacity,
-                  onDark: true,
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    AvatarStack(
-                      names: game.playerNames,
-                      size: 34,
-                      max: 5,
-                      ring: AppColors.dark,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        game.full
-                            ? 'Everyone is in'
-                            : game.needed == 1
-                            ? '1 spot left'
-                            : '${game.needed} spots left',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    CircleIconButton(
-                      icon: Icons.ios_share_rounded,
-                      dark: true,
-                      tooltip: tr('Share'),
-                      onTap: () => shareGame(game),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                onPressed: () => shareGame(game),
+                icon: const Icon(Icons.ios_share_rounded, size: 21),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+/// A game told in the order people ask: when, what, where, how far.
+class GameHero extends StatelessWidget {
+  const GameHero({
+    super.key,
+    required this.game,
+    required this.above,
+    this.below,
+  });
+  final OpenMatch game;
+  final String above;
+  final Widget? below;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = game.startUtc;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        PositionedDirectional(
+          end: -66,
+          top: -4,
+          child: Rise(
+            by: -160,
+            child: Ball(sport: game.sport, size: 212, touch: true),
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 14, width: double.infinity),
+            Text(
+              above,
+              style: TextStyle(
+                color: AppColors.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (start == null)
+              Text('Time pending', style: display(34))
+            else ...[
+              Text(
+                DateFormat('h:mm').format(start),
+                textScaler: MediaQuery.textScalerOf(
+                  context,
+                ).clamp(maxScaleFactor: 1.15),
+                style: digits(116),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${DateFormat('a').format(start)} · ${dayWord(start)}',
+                style: display(17),
+              ),
+            ],
+            const SizedBox(height: 20),
+            Text.asWritten(
+              game.title,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: display(25, weight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              game.court,
+              style: TextStyle(color: AppColors.muted, fontSize: 15),
+            ),
+            TripLine(game: game),
+            if (below != null) ...[const SizedBox(height: 20), below!],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// How far the game is and when to set off.
+class TripLine extends StatelessWidget {
+  const TripLine({super.key, required this.game});
+  final OpenMatch game;
+
+  @override
+  Widget build(BuildContext context) => WithPlace(
+    builder: (context, place) {
+      final km = game.distanceKmFrom(place);
+      if (km == null || game.cancelled) return const SizedBox.shrink();
+      final now = DateTime.now();
+      final start = game.startUtc;
+      final off = start == null ? null : leaveBy(start, km, now);
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Wrap(
+          spacing: 16,
+          runSpacing: 6,
+          children: [
+            _fact(Icons.near_me_rounded, nearLabel(km)),
+            if (off != null)
+              _fact(
+                walkable(km)
+                    ? Icons.directions_walk_rounded
+                    : Icons.directions_car_rounded,
+                off.isAfter(now)
+                    ? 'Leave by ${DateFormat('h:mm a').format(off)}'
+                    : 'Time to leave',
+              ),
+          ],
+        ),
+      );
+    },
+  );
+
+  static Widget _fact(IconData icon, String text) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 18, color: AppColors.ink),
+      const SizedBox(width: 6),
+      Flexible(
+        child: Text(
+          text,
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+        ),
+      ),
+    ],
+  );
 }
 
 class _Action extends StatelessWidget {
@@ -905,21 +1043,30 @@ class _Action extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => CardBox(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-    onTap: onTap,
-    child: Row(
-      children: [
-        Icon(icon, color: AppColors.violet, size: 23),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 2,
-            style: display(13.5, weight: FontWeight.w600),
+  Widget build(BuildContext context) => Expanded(
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 6),
+          child: Column(
+            children: [
+              Icon(icon, color: AppColors.ink, size: 26),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     ),
   );
 }
@@ -935,38 +1082,30 @@ class CommunityScreen extends StatelessWidget {
       children: [
         const PageTopBar(title: 'Community'),
         const SizedBox(height: 14),
-        Row(
-          children: [
-            for (final (icon, label, page) in const [
-              (Icons.group_add_rounded, 'Friends', FriendsScreen()),
-              (Icons.emoji_events_rounded, 'Tournaments', TournamentsScreen()),
-              (Icons.leaderboard_rounded, 'Ranking', LeaderboardScreen()),
-            ])
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: CardBox(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 18,
-                      horizontal: 6,
-                    ),
-                    onTap: () => openPage(context, page),
-                    child: Column(
-                      children: [
-                        Icon(icon, color: AppColors.violet, size: 27),
-                        const SizedBox(height: 8),
-                        FittedBox(
-                          child: Text(
-                            label,
-                            style: display(13, weight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.symmetric(
+              horizontal: BorderSide(color: AppColors.line),
+            ),
+          ),
+          child: Row(
+            children: [
+              for (final (icon, label, page) in const [
+                (Icons.group_add_outlined, 'Friends', FriendsScreen()),
+                (
+                  Icons.emoji_events_outlined,
+                  'Tournaments',
+                  TournamentsScreen(),
                 ),
-              ),
-          ],
+                (Icons.leaderboard_outlined, 'Ranking', LeaderboardScreen()),
+              ])
+                _Action(
+                  icon: icon,
+                  label: label,
+                  onTap: () => openPage(context, page),
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: 24),
         const CommunityGroupsSection(tall: true),
@@ -1157,8 +1296,8 @@ class _AlertTile extends StatelessWidget {
             Container(
               width: 9,
               height: 9,
-              decoration: const BoxDecoration(
-                color: AppColors.violetFill,
+              decoration: BoxDecoration(
+                color: AppColors.ink,
                 shape: BoxShape.circle,
               ),
             ),
@@ -1168,170 +1307,12 @@ class _AlertTile extends StatelessWidget {
   }
 }
 
-/// The first page: what PlayUp is, and the two ways in.
-class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.dark,
-    body: Stack(
-      fit: StackFit.expand,
-      children: [
-        const Align(
-          alignment: Alignment.topCenter,
-          child: FractionallySizedBox(
-            heightFactor: .62,
-            widthFactor: 1,
-            child: Image(
-              image: AssetImage('assets/images/auth_hero.jpg'),
-              fit: BoxFit.cover,
-            ),
-          ),
-        ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: [0, .28, .56, 1],
-              colors: [
-                Color(0x990B1230),
-                Color(0x330B1230),
-                Color(0xFF0B1230),
-                Color(0xFF0B1230),
-              ],
-            ),
-          ),
-        ),
-        SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              // Scrolls only when a small phone or large text needs it.
-              child: CustomScrollView(
-                slivers: [
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 10, 22, 14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Row(
-                            children: [
-                              PlayUpMark(size: 40),
-                              SizedBox(width: 8),
-                              Expanded(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: PlayUpName(size: 23, onDark: true),
-                                ),
-                              ),
-                              LanguageButton(),
-                            ],
-                          ),
-                          const Spacer(),
-                          Text(
-                            'Your next game is one tap away.',
-                            style: display(
-                              34,
-                              color: Colors.white,
-                              weight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          for (final (icon, text) in const [
-                            (
-                              Icons.bolt_rounded,
-                              'Join games that match your level',
-                            ),
-                            (Icons.stadium_rounded, 'Book courts around Amman'),
-                            (
-                              Icons.trending_up_rounded,
-                              'Every result moves your rating',
-                            ),
-                          ])
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 11),
-                              child: Row(
-                                children: [
-                                  Icon(icon, color: AppColors.lime, size: 22),
-                                  const SizedBox(width: 11),
-                                  Expanded(
-                                    child: Text(
-                                      text,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 15.5,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          const SizedBox(height: 16),
-                          PrimaryButton(
-                            go: true,
-                            label: 'Create account',
-                            onPressed: () => openPage(
-                              context,
-                              const AuthScreen(signUp: true),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.white.withValues(
-                                  alpha: .1,
-                                ),
-                                foregroundColor: Colors.white,
-                                side: BorderSide.none,
-                              ),
-                              onPressed: () =>
-                                  openPage(context, const AuthScreen()),
-                              child: const Text('I have an account'),
-                            ),
-                          ),
-                          Center(
-                            child: TextButton(
-                              style: TextButton.styleFrom(
-                                foregroundColor: const Color(0xFFCBD2EE),
-                              ),
-                              onPressed: () => enterAsGuest(context),
-                              child: const Text('Look around first'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 /// Switches between Arabic and English at once.
 class LanguageButton extends StatelessWidget {
-  const LanguageButton({super.key, this.onDark = true});
-  final bool onDark;
+  const LanguageButton({super.key});
 
   @override
   Widget build(BuildContext context) => TextButton(
-    style: TextButton.styleFrom(
-      foregroundColor: onDark ? Colors.white : AppColors.ink,
-      backgroundColor: onDark
-          ? Colors.white.withValues(alpha: .14)
-          : AppColors.raised,
-    ),
     onPressed: () => AppLang.set(AppLang.ar ? 'en' : 'ar'),
     child: Text(AppLang.ar ? 'English' : 'عربي'),
   );

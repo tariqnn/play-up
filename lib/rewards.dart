@@ -46,19 +46,19 @@ class _RewardsScreenState extends State<RewardsScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                gradient: AppColors.nightGradient,
-                borderRadius: BorderRadius.circular(26),
+                color: AppColors.panel,
+                borderRadius: BorderRadius.circular(courtRadius),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
                     'Your points',
-                    style: TextStyle(color: Color(0xFFCBD2EE)),
+                    style: TextStyle(color: AppColors.onDark),
                   ),
                   Text(
                     formatThousands(points),
-                    style: display(44, color: AppColors.lime),
+                    style: digits(72, color: Colors.white),
                   ),
                   const SizedBox(height: 8),
                   const Text(
@@ -143,7 +143,7 @@ class _OfferTile extends StatelessWidget {
                 height: 50,
                 decoration: BoxDecoration(
                   color: AppColors.raised,
-                  borderRadius: BorderRadius.circular(15),
+                  borderRadius: BorderRadius.circular(courtRadius),
                 ),
                 child: Icon(Icons.redeem_rounded, color: AppColors.violet),
               ),
@@ -270,8 +270,8 @@ class _OfferDetailsScreenState extends State<OfferDetailsScreen> {
                 height: 170,
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
-                  borderRadius: BorderRadius.circular(26),
+                  color: AppColors.panel,
+                  borderRadius: BorderRadius.circular(courtRadius),
                 ),
                 child: const Icon(
                   Icons.redeem_rounded,
@@ -337,7 +337,7 @@ class CouponScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(courtRadius),
                   ),
                   child: QrImageView(
                     data: code,
@@ -643,15 +643,15 @@ class _Poster extends StatelessWidget {
     child: Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: AppColors.nightGradient,
-        borderRadius: BorderRadius.circular(30),
+        color: AppColors.panel,
+        borderRadius: BorderRadius.circular(courtRadius),
       ),
       child: Stack(
         children: [
-          const PositionedDirectional(
-            end: -60,
-            top: -30,
-            child: Opacity(opacity: .22, child: PlayUpMark(size: 300)),
+          PositionedDirectional(
+            end: -80,
+            top: -40,
+            child: Ball(sport: sport, size: 300, touch: true),
           ),
           Padding(
             padding: const EdgeInsets.all(26),
@@ -664,7 +664,7 @@ class _Poster extends StatelessWidget {
                   name: name,
                   size: 92,
                   photoUrl: photo,
-                  ring: AppColors.lime,
+                  ring: Colors.white,
                 ),
                 const SizedBox(height: 16),
                 Text(
@@ -674,7 +674,7 @@ class _Poster extends StatelessWidget {
                   style: display(30, color: Colors.white),
                 ),
                 if (city.isNotEmpty)
-                  Text(city, style: const TextStyle(color: Color(0xFFCBD2EE))),
+                  Text(city, style: const TextStyle(color: AppColors.onDark)),
                 const SizedBox(height: 18),
                 if (rating > 0)
                   Row(
@@ -682,7 +682,7 @@ class _Poster extends StatelessWidget {
                     children: [
                       Text(
                         rating.toStringAsFixed(1),
-                        style: display(54, color: AppColors.lime),
+                        style: digits(92, color: Colors.white),
                       ),
                       const SizedBox(width: 12),
                       Flexible(
@@ -715,7 +715,7 @@ class _Poster extends StatelessWidget {
                             Text(
                               label,
                               style: const TextStyle(
-                                color: Color(0xFFCBD2EE),
+                                color: AppColors.onDark,
                                 fontSize: 13,
                               ),
                             ),

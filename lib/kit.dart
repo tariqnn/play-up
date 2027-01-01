@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/services.dart';
+import 'package:shimmer/shimmer.dart';
 
 import 'location_service.dart';
 import 'main.dart';
@@ -7,24 +8,119 @@ import 'ui.dart';
 
 /// PlayUp's shared building blocks.
 
-const _sportLooks = <String, (IconData, Color)>{
-  'basketball': (Icons.sports_basketball_rounded, Color(0xFFF08A3C)),
-  '3x3 basketball': (Icons.sports_basketball_rounded, Color(0xFFF08A3C)),
-  'football': (Icons.sports_soccer_rounded, Color(0xFF2FA866)),
-  'padel': (Icons.sports_tennis_rounded, Color(0xFF3F8CFF)),
-  'tennis': (Icons.sports_tennis_rounded, Color(0xFFB0A61E)),
-  'volleyball': (Icons.sports_volleyball_rounded, Color(0xFFE0567A)),
-  'running': (Icons.directions_run_rounded, Color(0xFF12A5A5)),
-  'cycling': (Icons.directions_bike_rounded, Color(0xFF8A63F5)),
-  'dodgeball': (Icons.sports_handball_rounded, Color(0xFFD9603B)),
-  'badminton': (Icons.sports_tennis_rounded, Color(0xFF3F8CFF)),
-  'fitness': (Icons.fitness_center_rounded, Color(0xFF6540F0)),
+IconData sportIcon(String sport) => switch (sport.toLowerCase()) {
+  'basketball' || '3x3 basketball' => Icons.sports_basketball_rounded,
+  'football' => Icons.sports_soccer_rounded,
+  'padel' || 'tennis' || 'badminton' => Icons.sports_tennis_rounded,
+  'volleyball' => Icons.sports_volleyball_rounded,
+  'running' => Icons.directions_run_rounded,
+  'cycling' => Icons.directions_bike_rounded,
+  'dodgeball' => Icons.sports_handball_rounded,
+  'fitness' => Icons.fitness_center_rounded,
+  _ => Icons.sports_rounded,
 };
 
-IconData sportIcon(String sport) =>
-    _sportLooks[sport.toLowerCase()]?.$1 ?? Icons.sports_rounded;
-Color sportColor(String sport) =>
-    _sportLooks[sport.toLowerCase()]?.$2 ?? const Color(0xFF6540F0);
+/// The colour of the sport's ball, for the few marks that are not the ball.
+Color sportColor(String sport) => ballTint(sport);
+
+/// Comes up into place when a page or a list first appears.
+class Rise extends StatefulWidget {
+  const Rise({super.key, required this.child, this.index = 0, this.by = 26});
+  final Widget child;
+  final int index;
+  final double by;
+
+  @override
+  State<Rise> createState() => _RiseState();
+}
+
+class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
+  late final _move = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: 520 + widget.index.clamp(0, 8) * 55),
+  );
+  late final _curve = CurvedAnimation(
+    parent: _move,
+    curve: Interval(
+      widget.index.clamp(0, 8) * 55 / (520 + widget.index.clamp(0, 8) * 55),
+      1,
+      curve: Curves.easeOutCubic,
+    ),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    MediaQuery.disableAnimationsOf(context) ? _move.value = 1 : _move.forward();
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _move.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _curve,
+    child: AnimatedBuilder(
+      animation: _curve,
+      builder: (_, child) => Transform.translate(
+        offset: Offset(0, (1 - _curve.value) * widget.by),
+        child: child,
+      ),
+      child: widget.child,
+    ),
+  );
+}
+
+/// Gives way a little under the finger.
+class Press extends StatefulWidget {
+  const Press({super.key, required this.child, this.enabled = true});
+  final Widget child;
+  final bool enabled;
+
+  @override
+  State<Press> createState() => _PressState();
+}
+
+class _PressState extends State<Press> {
+  bool _down = false;
+  void _set(bool down) {
+    if (_down != down && (widget.enabled || !down)) {
+      setState(() => _down = down);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) => _set(true),
+    onPointerUp: (_) => _set(false),
+    onPointerCancel: (_) => _set(false),
+    child: AnimatedScale(
+      scale: _down && !MediaQuery.disableAnimationsOf(context) ? .975 : 1,
+      duration: Duration(milliseconds: _down ? 90 : 260),
+      curve: _down ? Curves.easeOut : Curves.easeOutBack,
+      child: widget.child,
+    ),
+  );
+}
+
+/// Builds again whenever my place changes, so no distance is ever old.
+class WithPlace extends StatelessWidget {
+  const WithPlace({super.key, required this.builder});
+  final Widget Function(BuildContext context, AppLocation? place) builder;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: LocationService.instance.current,
+    builder: (context, place, _) => builder(context, place),
+  );
+}
 
 Future<T?> openPage<T>(BuildContext context, Widget page) =>
     Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => page));
@@ -84,10 +180,10 @@ class PageTopBar extends StatelessWidget {
           IconButton(
             tooltip: tr('Back'),
             onPressed: onBack,
-            style: IconButton.styleFrom(backgroundColor: AppColors.surface),
+            style: IconButton.styleFrom(backgroundColor: AppColors.raised),
             icon: const Icon(Icons.arrow_back_rounded),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
         ],
         Expanded(
           child: Semantics(
@@ -96,7 +192,10 @@ class PageTopBar extends StatelessWidget {
               title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: display(onBack == null ? 26 : 20),
+              style: display(
+                onBack == null ? 32 : 19,
+                weight: onBack == null ? FontWeight.w800 : FontWeight.w700,
+              ),
             ),
           ),
         ),
@@ -121,7 +220,10 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: Semantics(header: true, child: Text(title, style: display(18))),
+        child: Semantics(
+          header: true,
+          child: Text(title, style: display(17.5)),
+        ),
       ),
       if (onSeeAll != null)
         TextButton(onPressed: onSeeAll, child: Text(action)),
@@ -129,12 +231,13 @@ class SectionHeader extends StatelessWidget {
   );
 }
 
+/// A court: a flat rectangle for things that belong together.
 class CardBox extends StatelessWidget {
   const CardBox({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.radius = 22,
+    this.radius = courtRadius,
     this.color,
     this.borderColor,
     this.onTap,
@@ -147,46 +250,27 @@ class CardBox extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final fill = color ?? AppColors.surface;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(radius),
-      side: BorderSide(
-        color:
-            borderColor ??
-            (color == null && AppColors.night
-                ? AppColors.line
-                : Colors.transparent),
-        width: borderColor == null ? 1 : 1.6,
-      ),
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
+  Widget build(BuildContext context) => Press(
+    enabled: onTap != null,
+    child: Material(
+      color: color ?? AppColors.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: AppColors.night || color != null
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x0F0B1230),
-                  blurRadius: 18,
-                  offset: Offset(0, 6),
-                ),
-              ],
-      ),
-      child: Material(
-        color: fill,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            width: double.infinity,
-            child: Padding(padding: padding, child: child),
-          ),
+        side: BorderSide(
+          color: borderColor ?? AppColors.line,
+          width: borderColor == null || borderColor == AppColors.line ? 1 : 1.6,
         ),
       ),
-    );
-  }
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
+    ),
+  );
 }
 
 class PrimaryButton extends StatelessWidget {
@@ -203,20 +287,22 @@ class PrimaryButton extends StatelessWidget {
   final IconData? icon;
   final bool busy;
 
-  /// The bright green button, for dark panels.
+  /// White on a panel that is always black.
   final bool go;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
+  Widget build(BuildContext context) => Press(
+    enabled: onPressed != null && !busy,
     child: FilledButton(
       style: go
           ? FilledButton.styleFrom(
-              backgroundColor: AppColors.lime,
-              foregroundColor: AppColors.dark,
-              minimumSize: const Size(48, 52),
+              backgroundColor: Colors.white,
+              foregroundColor: Colors.black,
+              minimumSize: const Size(double.infinity, 54),
             )
-          : null,
+          : FilledButton.styleFrom(
+              minimumSize: const Size(double.infinity, 54),
+            ),
       onPressed: onPressed == null || busy
           ? null
           : () {
@@ -224,10 +310,7 @@ class PrimaryButton extends StatelessWidget {
               onPressed!();
             },
       child: busy
-          ? const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2.4),
-            )
+          ? const SizedBox.square(dimension: 20, child: BallLoader(size: 22))
           : Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -254,9 +337,12 @@ class SecondaryButton extends StatelessWidget {
   final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
+  Widget build(BuildContext context) => Press(
+    enabled: onPressed != null,
     child: OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(double.infinity, 54),
+      ),
       onPressed: onPressed,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -287,46 +373,58 @@ class SportChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = dark
-        ? (selected ? AppColors.dark : Colors.white)
-        : (selected ? Colors.white : AppColors.ink);
-    final fill = dark
-        ? (selected ? Colors.white : const Color(0xFF2A3264))
-        : (selected ? AppColors.violetFill : AppColors.surface);
+    final ink = dark ? Colors.white : AppColors.ink;
+    final paper = dark ? Colors.black : AppColors.onInk;
+    final color = selected ? paper : ink;
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 8),
       child: Semantics(
         button: onTap != null,
         selected: selected,
-        child: Material(
-          color: fill,
-          shape: StadiumBorder(
-            side: BorderSide(color: dark || selected ? fill : AppColors.line),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
+        child: Press(
+          enabled: onTap != null,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: onTap == null
                 ? null
                 : () {
                     HapticFeedback.selectionClick();
                     onTap!();
                   },
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
               constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 15),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: selected ? ink : ink.withValues(alpha: 0),
+                borderRadius: BorderRadius.circular(courtRadius),
+                border: Border.all(
+                  color: selected
+                      ? ink
+                      : dark
+                      ? const Color(0xFF4A4A4A)
+                      : AppColors.line,
+                ),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (icon != null) ...[
+                  if (kGameSports.contains(label)) ...[
+                    BallDot(sport: label, size: 19),
+                    const SizedBox(width: 8),
+                  ] else if (icon != null) ...[
                     Icon(icon, size: 18, color: color),
                     const SizedBox(width: 7),
                   ],
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: color,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13.5,
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13.5,
+                      ),
                     ),
                   ),
                 ],
@@ -356,7 +454,7 @@ class EdgeStrip extends StatelessWidget {
   );
 }
 
-/// One of two or three views of the same screen.
+/// One of two or three views of the same screen. The marker slides across.
 class SegmentBar extends StatelessWidget {
   const SegmentBar({
     super.key,
@@ -370,49 +468,70 @@ class SegmentBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(4),
+    height: 50,
+    padding: const EdgeInsets.all(3),
     decoration: BoxDecoration(
       color: AppColors.raised,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(courtRadius),
     ),
-    child: Row(
+    child: Stack(
       children: [
-        for (var i = 0; i < labels.length; i++)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: i == index,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(i),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  height: 42,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: i == index
-                        ? (AppColors.night
-                              ? AppColors.violetFill
-                              : AppColors.surface)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: FittedBox(
-                    child: Text(
-                      labels[i],
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: i == index
-                            ? (AppColors.night ? Colors.white : AppColors.ink)
-                            : AppColors.muted,
+        AnimatedAlign(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          alignment: AlignmentDirectional(
+            labels.length < 2 ? 0 : index / (labels.length - 1) * 2 - 1,
+            0,
+          ),
+          child: FractionallySizedBox(
+            widthFactor: 1 / labels.length,
+            heightFactor: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.ink,
+                borderRadius: BorderRadius.circular(courtRadius - 2),
+              ),
+            ),
+          ),
+        ),
+        Row(
+          children: [
+            for (var i = 0; i < labels.length; i++)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: i == index,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (i != index) HapticFeedback.selectionClick();
+                      onChanged(i);
+                    },
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      alignment: Alignment.center,
+                      child: FittedBox(
+                        child: AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 220),
+                          style: TextStyle(
+                            fontFamily: 'Body',
+                            fontFamilyFallback: const ['BodyArabic'],
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: i == index
+                                ? AppColors.onInk
+                                : AppColors.muted,
+                          ),
+                          child: Text(labels[i]),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
+          ],
+        ),
       ],
     ),
   );
@@ -435,77 +554,68 @@ class Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tint = onDark ? Colors.white : color ?? AppColors.muted;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: onDark
-            ? Colors.white.withValues(alpha: .14)
-            : color == null
-            ? AppColors.raised
-            : color!.withValues(alpha: AppColors.night ? .2 : .12),
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 13, color: tint),
-            const SizedBox(width: 4),
-          ],
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: tint,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 15, color: tint),
+          const SizedBox(width: 4),
+        ],
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: tint,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-/// One mark per place in the game: filled for players, open for free spots.
+/// One circle per player: full for those who are in, open for free spots.
 class SpotMeter extends StatelessWidget {
   const SpotMeter({
     super.key,
     required this.joined,
     required this.capacity,
     this.onDark = false,
+    this.size = 9,
   });
   final int joined;
   final int capacity;
   final bool onDark;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final free = onDark ? AppColors.lime : AppColors.green;
-    final taken = onDark ? Colors.white : AppColors.violet;
+    final ink = onDark ? Colors.white : AppColors.ink;
+    final shown = capacity.clamp(1, 22);
     return Semantics(
       label: '$joined / $capacity',
-      child: Row(
+      child: Wrap(
+        spacing: size * .45,
+        runSpacing: size * .45,
         children: [
-          for (var i = 0; i < capacity.clamp(1, 16); i++)
-            Expanded(
-              child: Container(
-                height: 7,
-                margin: const EdgeInsetsDirectional.only(end: 3),
-                decoration: BoxDecoration(
-                  color: i < joined * capacity.clamp(1, 16) / capacity
-                      ? taken
-                      : Colors.transparent,
-                  border: Border.all(
-                    color: i < joined * capacity.clamp(1, 16) / capacity
-                        ? taken
-                        : free,
-                    width: 1.5,
-                  ),
-                  borderRadius: BorderRadius.circular(4),
+          for (var i = 0; i < shown; i++)
+            Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i < joined * shown / (capacity < 1 ? 1 : capacity)
+                    ? ink
+                    : null,
+                border: Border.all(
+                  color: i < joined * shown / (capacity < 1 ? 1 : capacity)
+                      ? ink
+                      : ink.withValues(alpha: .5),
+                  width: 1.3,
                 ),
               ),
             ),
@@ -531,48 +641,58 @@ class EmptyState extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => CardBox(
-    padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
-    child: Column(
-      children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: AppColors.violet.withValues(alpha: .13),
-            borderRadius: BorderRadius.circular(20),
+  Widget build(BuildContext context) => Rise(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
+      child: Column(
+        children: [
+          // The same ball without its colour: nothing is happening yet.
+          const Ball(sport: 'Basketball', size: 104, grey: true, touch: true),
+          const SizedBox(height: 20),
+          Text(title, textAlign: TextAlign.center, style: display(18)),
+          const SizedBox(height: 7),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.muted, height: 1.45),
           ),
-          child: Icon(icon, color: AppColors.violet, size: 30),
-        ),
-        const SizedBox(height: 14),
-        Text(title, textAlign: TextAlign.center, style: display(17)),
-        const SizedBox(height: 6),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.muted, height: 1.45),
-        ),
-        const SizedBox(height: 18),
-        PrimaryButton(label: action, onPressed: onTap),
-      ],
+          const SizedBox(height: 20),
+          PrimaryButton(label: action, onPressed: onTap),
+        ],
+      ),
     ),
   );
 }
 
-/// A grey block that holds the place of something still loading.
+/// Holds the place of something still loading.
 class LoadingBlock extends StatelessWidget {
   const LoadingBlock({super.key, this.height = 120});
   final double height;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: height,
-    margin: const EdgeInsets.only(bottom: 12),
-    decoration: BoxDecoration(
-      color: AppColors.raised,
-      borderRadius: BorderRadius.circular(22),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final block = Container(
+      height: height,
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: AppColors.raised,
+        borderRadius: BorderRadius.circular(courtRadius),
+      ),
+    );
+    return Semantics(
+      label: tr('Loading'),
+      child: MediaQuery.disableAnimationsOf(context)
+          ? block
+          : Shimmer.fromColors(
+              baseColor: AppColors.raised,
+              highlightColor: AppColors.night
+                  ? const Color(0xFF333333)
+                  : const Color(0xFFFBFBFB),
+              period: const Duration(milliseconds: 1300),
+              child: block,
+            ),
+    );
+  }
 }
 
 String initialsOf(String name) {
@@ -593,13 +713,14 @@ class Avatar extends StatelessWidget {
   final String photoUrl;
   final Color? ring;
 
+  /// Shades apart enough to tell people from each other at a glance.
   static const _tints = [
-    Color(0xFF6540F0),
-    Color(0xFF2B6FE0),
-    Color(0xFF0F8A8A),
-    Color(0xFFC0487A),
-    Color(0xFFB8651B),
-    Color(0xFF2C8A4B),
+    Color(0xFF3A3A3A),
+    Color(0xFF5A5A5A),
+    Color(0xFF2A2A2A),
+    Color(0xFF747474),
+    Color(0xFF4A4A4A),
+    Color(0xFF666666),
   ];
 
   @override
@@ -628,7 +749,7 @@ class Avatar extends StatelessWidget {
         ),
         foregroundDecoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: ring ?? AppColors.surface, width: 2),
+          border: Border.all(color: ring ?? AppColors.background, width: 2),
         ),
         child: photoUrl.isEmpty
             ? letters
@@ -682,7 +803,7 @@ class AvatarStack extends StatelessWidget {
                   color: AppColors.raised,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: ring ?? AppColors.surface,
+                    color: ring ?? AppColors.background,
                     width: 2,
                   ),
                 ),
@@ -722,9 +843,7 @@ class CircleIconButton extends StatelessWidget {
     onPressed: onTap,
     style: IconButton.styleFrom(
       fixedSize: const Size.square(46),
-      backgroundColor: dark
-          ? Colors.white.withValues(alpha: .14)
-          : const Color(0xE60B1230),
+      backgroundColor: dark ? const Color(0xFF262626) : const Color(0xD9000000),
       foregroundColor: Colors.white,
       disabledForegroundColor: Colors.white54,
     ),
@@ -754,49 +873,139 @@ class CounterButton extends StatelessWidget {
           },
     style: IconButton.styleFrom(
       backgroundColor: AppColors.raised,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: const CircleBorder(),
     ),
     icon: Icon(icon, size: 19),
   );
 }
 
-/// A venue, bundled or online picture that never leaves a broken image.
+const _greyMatrix = <double>[
+  .299, .587, .114, 0, 0, //
+  .299, .587, .114, 0, 0,
+  .299, .587, .114, 0, 0,
+  0, 0, 0, 1, 0,
+];
+
+/// A venue, bundled or online picture that never leaves a broken image. Black
+/// and white in lists; a court shows its real colours on its own page.
 class SportPicture extends StatelessWidget {
-  const SportPicture({super.key, required this.url, required this.sport});
+  const SportPicture({
+    super.key,
+    required this.url,
+    required this.sport,
+    this.inColour = false,
+  });
   final String url;
   final String sport;
+  final bool inColour;
 
   @override
   Widget build(BuildContext context) {
-    final blank = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Color.lerp(sportColor(sport), AppColors.dark, .35)!,
-            AppColors.dark,
-          ],
-        ),
-      ),
-      child: Center(
-        child: Icon(sportIcon(sport), color: Colors.white38, size: 54),
-      ),
+    const blank = ColoredBox(
+      color: AppColors.dark2,
+      child: CustomPaint(painter: CourtLines(Color(0xFF6A6A6A))),
     );
-    if (url.startsWith('asset:')) {
-      return Image.asset(
-        url.substring(6),
-        fit: BoxFit.cover,
-        cacheWidth: 1100,
-        errorBuilder: (_, _, _) => blank,
-      );
-    }
     if (url.isEmpty) return blank;
-    return CachedNetworkImage(
-      imageUrl: url,
-      fit: BoxFit.cover,
-      placeholder: (_, _) => ColoredBox(color: AppColors.raised),
-      errorWidget: (_, _, _) => blank,
-    );
+    final picture = url.startsWith('asset:')
+        ? Image.asset(
+            url.substring(6),
+            fit: BoxFit.cover,
+            cacheWidth: 1100,
+            errorBuilder: (_, _, _) => blank,
+          )
+        : CachedNetworkImage(
+            imageUrl: url,
+            fit: BoxFit.cover,
+            placeholder: (_, _) => ColoredBox(color: AppColors.raised),
+            errorWidget: (_, _, _) => blank,
+          );
+    return inColour
+        ? picture
+        : ColorFiltered(
+            colorFilter: const ColorFilter.matrix(_greyMatrix),
+            child: picture,
+          );
   }
+}
+
+/// The lines of a court seen from above. [progress] draws them one after the
+/// other, the way they are painted on a floor.
+class CourtLines extends CustomPainter {
+  const CourtLines(this.color, {this.progress = 1, this.width = 1.5});
+  final Color color;
+  final double progress;
+  final double width;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0) return;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round;
+    final box = Rect.fromLTRB(
+      size.width * .07,
+      size.height * .08,
+      size.width * .93,
+      size.height * .92,
+    );
+    final tall = size.height > size.width;
+    final c = box.center;
+    final short = tall ? box.width : box.height;
+    final paths = <Path>[
+      Path()..addRect(box),
+      tall
+          ? (Path()
+              ..moveTo(box.left, c.dy)
+              ..lineTo(box.right, c.dy))
+          : (Path()
+              ..moveTo(c.dx, box.top)
+              ..lineTo(c.dx, box.bottom)),
+      Path()..addOval(Rect.fromCircle(center: c, radius: short * .17)),
+      for (final side in const [-1.0, 1.0])
+        tall
+            ? (Path()..addRect(
+                Rect.fromCenter(
+                  center: Offset(
+                    c.dx,
+                    side < 0
+                        ? box.top + box.height * .09
+                        : box.bottom - box.height * .09,
+                  ),
+                  width: short * .4,
+                  height: box.height * .18,
+                ),
+              ))
+            : (Path()..addRect(
+                Rect.fromCenter(
+                  center: Offset(
+                    side < 0
+                        ? box.left + box.width * .09
+                        : box.right - box.width * .09,
+                    c.dy,
+                  ),
+                  width: box.width * .18,
+                  height: short * .4,
+                ),
+              )),
+    ];
+    for (var i = 0; i < paths.length; i++) {
+      final part = ((progress * 1.6 - i * .15) / 1).clamp(0.0, 1.0);
+      if (part <= 0) continue;
+      if (part >= 1) {
+        canvas.drawPath(paths[i], paint);
+        continue;
+      }
+      for (final metric in paths[i].computeMetrics()) {
+        canvas.drawPath(metric.extractPath(0, metric.length * part), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(CourtLines old) =>
+      old.progress != progress || old.color != color;
 }
 
 class _FavoriteButton extends StatelessWidget {
@@ -819,110 +1028,131 @@ class _FavoriteButton extends StatelessWidget {
   );
 }
 
-/// How far a court is, or its area when the phone's place is unknown.
+/// How far a court is, or its area when my own place is unknown.
 String courtPlace(Court court) {
-  final location = LocationService.instance.current.value;
-  final km = court.distanceKmFrom(location);
-  return km == null || km > 100
-      ? court.address
-      : '${court.distanceFrom(location)} · ${court.address}';
+  final km = court.distanceKmFrom(LocationService.instance.current.value);
+  return [
+    nearLabel(km),
+    court.address,
+  ].where((part) => part.isNotEmpty).join(' · ');
 }
 
 bool hasRating(Court court) =>
     RegExp(r'^\d(\.\d)?( ?\(\d+\))?$').hasMatch(court.rating.trim());
+
+class _Rating extends StatelessWidget {
+  const _Rating(this.court);
+  final Court court;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(Icons.star_rounded, color: AppColors.ink, size: 17),
+      const SizedBox(width: 2),
+      Text(court.rating, style: const TextStyle(fontWeight: FontWeight.w700)),
+    ],
+  );
+}
 
 class CourtListCard extends StatelessWidget {
   const CourtListCard({super.key, required this.court});
   final Court court;
 
   @override
-  Widget build(BuildContext context) => CardBox(
-    padding: EdgeInsets.zero,
-    onTap: () => openPage(context, CourtDetailsScreen(court: court)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 168,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              SportPicture(url: courtImage(court), sport: court.sport),
-              PositionedDirectional(
-                top: 8,
-                end: 8,
-                child: _FavoriteButton(court),
-              ),
-              PositionedDirectional(
-                start: 12,
-                bottom: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xE60B1230),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    court.price,
-                    style: display(13.5, color: Colors.white),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 13, 16, 15),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: sportColor(court.sport).withValues(alpha: .15),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(
-                  sportIcon(court.sport),
-                  color: sportColor(court.sport),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) => Press(
+    child: InkWell(
+      borderRadius: BorderRadius.circular(courtRadius),
+      onTap: () => openPage(context, CourtDetailsScreen(court: court)),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(courtRadius),
+              child: SizedBox(
+                height: 196,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Text(
-                      court.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: display(15.5),
+                    SportPicture(url: courtImage(court), sport: court.sport),
+                    PositionedDirectional(
+                      top: 8,
+                      end: 8,
+                      child: _FavoriteButton(court),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      courtPlace(court),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: AppColors.muted, fontSize: 13),
+                    PositionedDirectional(
+                      start: 12,
+                      bottom: 12,
+                      child: BallDot(sport: court.sport, size: 34),
                     ),
                   ],
                 ),
               ),
-              if (hasRating(court)) ...[
-                const Icon(Icons.star_rounded, color: AppColors.gold, size: 19),
-                Text(
-                  court.rating,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    court.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: display(16),
+                  ),
                 ),
+                const SizedBox(width: 12),
+                Text(court.price, style: display(14)),
               ],
-            ],
-          ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(child: _CourtWhere(court)),
+                if (hasRating(court)) ...[
+                  const SizedBox(width: 8),
+                  _Rating(court),
+                ],
+              ],
+            ),
+          ],
         ),
-      ],
+      ),
     ),
+  );
+}
+
+/// The distance stands out; the address follows quietly.
+class _CourtWhere extends StatelessWidget {
+  const _CourtWhere(this.court);
+  final Court court;
+
+  @override
+  Widget build(BuildContext context) => WithPlace(
+    builder: (context, place) {
+      final near = nearLabel(court.distanceKmFrom(place));
+      return Text.rich(
+        TextSpan(
+          children: [
+            if (near.isNotEmpty)
+              TextSpan(
+                text: '${tr(near)}  ',
+                style: TextStyle(
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            TextSpan(text: tr(court.address)),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: AppColors.muted, fontSize: 13.5),
+      );
+    },
   );
 }
 
@@ -934,57 +1164,53 @@ class CourtCarouselCard extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsetsDirectional.only(end: 12),
     child: SizedBox(
-      width: 214,
-      child: Material(
-        borderRadius: BorderRadius.circular(22),
-        clipBehavior: Clip.antiAlias,
-        color: AppColors.dark,
+      width: 236,
+      child: Press(
         child: InkWell(
+          borderRadius: BorderRadius.circular(courtRadius),
           onTap: () => openPage(context, CourtDetailsScreen(court: court)),
-          child: Stack(
-            fit: StackFit.expand,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SportPicture(url: courtImage(court), sport: court.sport),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [.25, 1],
-                    colors: [Color(0x000B1230), Color(0xF00B1230)],
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(courtRadius),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      SportPicture(url: courtImage(court), sport: court.sport),
+                      PositionedDirectional(
+                        start: 10,
+                        bottom: 10,
+                        child: BallDot(sport: court.sport, size: 28),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
                       court.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: display(15, color: Colors.white),
+                      style: display(14),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      courtPlace(court),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFFCBD2EE),
-                        fontSize: 12.5,
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    court.price,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      court.price,
-                      style: display(13, color: AppColors.lime),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+              const SizedBox(height: 2),
+              _CourtWhere(court),
             ],
           ),
         ),
@@ -993,90 +1219,64 @@ class CourtCarouselCard extends StatelessWidget {
   );
 }
 
-/// The P from the app icon.
+/// The mark: a P whose round part holds the ball.
 class PlayUpMark extends StatelessWidget {
-  const PlayUpMark({super.key, required this.size});
+  const PlayUpMark({super.key, required this.size, this.color});
   final double size;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'PlayUp',
-    child: CustomPaint(size: Size.square(size), painter: const _MarkPainter()),
+    child: CustomPaint(
+      size: Size.square(size),
+      painter: MarkPainter(color ?? AppColors.ink),
+    ),
   );
 }
 
-class _MarkPainter extends CustomPainter {
-  const _MarkPainter();
+class MarkPainter extends CustomPainter {
+  const MarkPainter(this.color);
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Traced from the app icon on a 230 x 180 area.
-    final scale = size.width / 230;
+    final s = size.width;
+    final centre = Offset(s * .56, s * .37);
+    final shape = Path.combine(
+      PathOperation.union,
+      Path()
+        ..addRect(Rect.fromLTRB(s * .15, s * .04, s * .36, s * .97))
+        ..addRect(Rect.fromLTRB(s * .15, s * .04, centre.dx, s * .70)),
+      Path()..addOval(Rect.fromCircle(center: centre, radius: s * .33)),
+    );
+    canvas.drawPath(shape, Paint()..color = color);
+    final ball = s * .42;
     canvas
       ..save()
-      ..translate(0, (size.height - 180 * scale) / 2)
-      ..scale(scale);
-    final path = Path()
-      ..moveTo(77, 0)
-      ..lineTo(166, 0)
-      ..arcToPoint(const Offset(166, 124), radius: const Radius.circular(62))
-      ..lineTo(90, 124)
-      ..quadraticBezierTo(82, 124, 78, 132)
-      ..lineTo(59, 178)
-      ..lineTo(0, 178)
-      ..lineTo(33, 101)
-      ..quadraticBezierTo(44, 73, 72, 73)
-      ..lineTo(161, 73)
-      ..arcToPoint(
-        const Offset(161, 52),
-        radius: const Radius.circular(10.5),
-        clockwise: false,
-      )
-      ..lineTo(55, 52)
-      ..close();
-    canvas
-      ..drawPath(
-        path,
-        Paint()
-          ..isAntiAlias = true
-          ..shader = const LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [Color(0xFF7C3AED), Color(0xFF6A62F2), Color(0xFF7FE0C0)],
-            stops: [0, .55, 1],
-          ).createShader(const Rect.fromLTWH(0, 0, 230, 180)),
-      )
-      ..restore();
+      ..translate(centre.dx - ball / 2, centre.dy - ball / 2);
+    const FlatBall('Basketball').paint(canvas, Size.square(ball));
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_MarkPainter oldDelegate) => false;
+  bool shouldRepaint(MarkPainter old) => old.color != color;
 }
 
-/// The name as it is written on the app icon.
+/// The name, in the widest and blackest type of the app.
 class PlayUpName extends StatelessWidget {
   const PlayUpName({super.key, this.size = 22, this.onDark = false});
   final double size;
   final bool onDark;
 
   @override
-  Widget build(BuildContext context) => Text.rich(
-    TextSpan(
-      children: [
-        TextSpan(
-          text: 'Play',
-          style: TextStyle(color: onDark ? Colors.white : AppColors.ink),
-        ),
-        TextSpan(
-          text: 'Up',
-          style: TextStyle(color: onDark ? AppColors.lime : AppColors.green),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => Text(
+    'PLAYUP',
     textDirection: TextDirection.ltr,
     style: display(
       size,
       weight: FontWeight.w800,
-    ).copyWith(fontStyle: FontStyle.italic),
+      color: onDark ? Colors.white : null,
+    ).copyWith(letterSpacing: -size * .045),
   );
 }

@@ -449,8 +449,8 @@ class CatalogService {
           (safeRadiusKm == null ||
               (distance != null && distance <= safeRadiusKm));
     }).toList();
-    // Keep the three real Infinity court photos at the top of the initial
-    // Explore list, independent of the user's location sort. The multipurpose
+    // Until we know where the player is, the three real Infinity court photos
+    // come first. After that the nearest court does. The multipurpose
     // hall has no verified court photo, so it must not displace the padel photo.
     const featuredInfinityCourtIds = <String>[
       'infinity-fiba-3x3',
@@ -466,7 +466,9 @@ class CatalogService {
     }
 
     result.sort((a, b) {
-      final featuredOrder = featuredRank(a).compareTo(featuredRank(b));
+      final featuredOrder = location != null
+          ? 0
+          : featuredRank(a).compareTo(featuredRank(b));
       if (featuredOrder != 0) return featuredOrder;
       final aDistance = a.distanceKmFrom(location);
       final bDistance = b.distanceKmFrom(location);

@@ -59,7 +59,8 @@ class _ProfileOverviewScreenState extends State<ProfileOverviewScreen> {
             action: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const LanguageButton(onDark: false),
+                const LookButton(),
+                const LanguageButton(),
                 IconButton(
                   tooltip: tr('Settings'),
                   onPressed: () => openPage(context, const SettingsScreen()),
@@ -91,10 +92,7 @@ class _ProfileOverviewScreenState extends State<ProfileOverviewScreen> {
             const SectionHeader(title: 'Last games'),
             const SizedBox(height: 10),
             for (final game in played.reversed.take(3))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: PastGameTile(game: game),
-              ),
+              PastGameTile(game: game),
           ],
           const SizedBox(height: 14),
           for (final (icon, title, page) in <(IconData, String, Widget)>[
@@ -152,169 +150,178 @@ class _Card extends StatelessWidget {
     int number(String key) => (me[key] as num?)?.toInt() ?? 0;
     final xp = number('xp');
     final goal = number('nextLevelXp') > 0 ? number('nextLevelXp') : 500;
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: AppColors.nightGradient,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: Stack(
-        children: [
-          const PositionedDirectional(
-            end: -40,
-            top: -20,
-            child: Opacity(opacity: .28, child: PlayUpMark(size: 220)),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Avatar(
-                      name: name,
-                      size: 74,
-                      photoUrl: (me['photoUrl'] ?? '').toString(),
-                      ring: Colors.white,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: display(21, color: Colors.white),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            (me['city'] ?? '').toString(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xFFCBD2EE)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      children: [
-                        Text(
-                          rating <= 0 ? '-' : rating.toStringAsFixed(1),
-                          style: display(
-                            38,
-                            color: AppColors.lime,
-                            weight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          levelName(rating),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                if (sports.length > 1) ...[
-                  const SizedBox(height: 16),
-                  EdgeStrip(
-                    height: 44,
-                    children: [
-                      for (final value in sports)
-                        SportChip(
-                          label: value,
-                          icon: sportIcon(value),
-                          dark: true,
-                          selected: value == sport,
-                          onTap: () => onSport(value),
-                        ),
-                    ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Avatar(
+              name: name,
+              size: 64,
+              photoUrl: (me['photoUrl'] ?? '').toString(),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: display(20),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    (me['city'] ?? '').toString(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: AppColors.muted),
                   ),
                 ],
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    for (final (value, label) in [
-                      ('${number('matches')}', 'Games'),
-                      ('${number('winRate')}%', 'Won'),
-                      (
-                        '$streak',
-                        streak == 1 ? 'Week in a row' : 'Weeks in a row',
-                      ),
-                      ('${number('reliability')}%', 'Shows up'),
-                    ])
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Text(
-                              value,
-                              style: display(19, color: Colors.white),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              label,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              style: const TextStyle(
-                                color: Color(0xFFCBD2EE),
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        // My number, with the ball of the sport it belongs to.
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (sport != null)
+              PositionedDirectional(
+                end: -60,
+                top: -6,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 320),
+                  child: Ball(
+                    key: ValueKey(sport),
+                    sport: sport!,
+                    size: 196,
+                    touch: true,
+                  ),
                 ),
-                const SizedBox(height: 20),
-                InkWell(
-                  onTap: () => openPage(context, const LevelDetailScreen()),
+              ),
+            SizedBox(
+              height: 184,
+              width: double.infinity,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TweenAnimationBuilder(
+                    tween: Tween(begin: 0.0, end: rating),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, value, _) => Text(
+                      rating <= 0 ? '-' : value.toStringAsFixed(1),
+                      textScaler: TextScaler.noScaling,
+                      style: digits(126),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    sport == null
+                        ? levelName(rating)
+                        : '$sport · ${levelName(rating)}',
+                    style: display(15.5),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (sports.length > 1) ...[
+          const SizedBox(height: 12),
+          EdgeStrip(
+            height: 44,
+            children: [
+              for (final value in sports)
+                SportChip(
+                  label: value,
+                  selected: value == sport,
+                  onTap: () => onSport(value),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          decoration: BoxDecoration(
+            border: Border.symmetric(
+              horizontal: BorderSide(color: AppColors.line),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (value, label) in [
+                ('${number('matches')}', 'Games'),
+                ('${number('winRate')}%', 'Won'),
+                ('$streak', streak == 1 ? 'Week in a row' : 'Weeks in a row'),
+                ('${number('reliability')}%', 'Shows up'),
+              ])
+                Expanded(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Level ${number('level')}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            '${formatThousands(xp)} / ${formatThousands(goal)} XP',
-                            textDirection: TextDirection.ltr,
-                            style: const TextStyle(
-                              color: Color(0xFFCBD2EE),
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(5),
-                        child: LinearProgressIndicator(
-                          minHeight: 8,
-                          value: (xp / goal).clamp(0, 1).toDouble(),
-                          color: AppColors.lime,
-                          backgroundColor: Colors.white.withValues(alpha: .16),
+                      FittedBox(child: Text(value, style: digits(34))),
+                      const SizedBox(height: 4),
+                      Text(
+                        label,
+                        maxLines: 2,
+                        style: TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 12.5,
+                          height: 1.25,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 16),
+        InkWell(
+          onTap: () => openPage(context, const LevelDetailScreen()),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Level ${number('level')}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Text(
+                    '${formatThousands(xp)} / ${formatThousands(goal)} XP',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(color: AppColors.muted, fontSize: 13),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TweenAnimationBuilder(
+                tween: Tween(
+                  begin: 0.0,
+                  end: (xp / goal).clamp(0, 1).toDouble(),
+                ),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (_, value, _) => LinearProgressIndicator(
+                  minHeight: 5,
+                  value: value,
+                  color: AppColors.ink,
+                  backgroundColor: AppColors.raised,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -449,7 +456,7 @@ class TopPlayers extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: 26,
-                        child: Text('${i + 1}', style: display(16)),
+                        child: Text('${i + 1}', style: digits(24)),
                       ),
                       Avatar(
                         name: (players[i].data()['displayName'] ?? '')

@@ -29,48 +29,58 @@ class LocationPickerScreen extends StatefulWidget {
 
 class _LocationPickerScreenState extends State<LocationPickerScreen> {
   final _search = TextEditingController();
-  AppLocation? _selected;
   List<AppLocation> _results = const [];
+  String? _error;
   bool _loading = false;
   Timer? _debounce;
+  int _asked = 0;
 
-  Future<void> _searchLocations(String query) async {
+  void _find(String query) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 450), () async {
-      if (query.trim().length < 3) {
-        if (mounted) setState(() => _results = const []);
-        return;
-      }
-      setState(() => _loading = true);
+    // A slow answer to an older question must not replace a newer one.
+    final mine = ++_asked;
+    if (query.trim().length < 3) {
+      setState(() {
+        _results = const [];
+        _error = null;
+        _loading = false;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    _debounce = Timer(const Duration(milliseconds: 500), () async {
+      List<AppLocation> rows = const [];
+      String? problem;
       try {
-        final rows = await LocationService.instance.search(query);
-        if (mounted) setState(() => _results = rows);
+        rows = await LocationService.instance.search(query);
       } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(error.toString())));
-        }
-      } finally {
-        if (mounted) setState(() => _loading = false);
+        problem = plainError(error);
       }
+      if (!mounted || mine != _asked) return;
+      setState(() {
+        _results = rows;
+        _error = problem;
+        _loading = false;
+      });
     });
   }
 
-  Future<void> _currentLocation() async {
-    try {
-      final value = await LocationService.instance.useCurrentLocation();
-      if (value != null && mounted) {
-        setState(() => _selected = value);
-        Navigator.of(context).pop(widget.selectForResult ? value : null);
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
-      }
+  Future<void> _choose(AppLocation place) async {
+    if (!widget.selectForResult) {
+      await LocationService.instance.setManual(
+        AppLocation(
+          latitude: place.latitude,
+          longitude: place.longitude,
+          // "Khalda, Amman" instead of the whole postal address.
+          label: place.label.split(RegExp('[,،]')).take(2).join(',').trim(),
+        ),
+      );
     }
+    if (!mounted) return;
+    Navigator.of(context).pop(widget.selectForResult ? place : null);
   }
 
   @override
@@ -81,120 +91,100 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: AppScrollPage(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PageTopBar(
-              title: 'Location',
-              onBack: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(height: 18),
-            AppTextField(
-              controller: _search,
-              label: 'Search city or area',
-              icon: CupertinoIcons.search,
-              onChanged: _searchLocations,
-            ),
-            const SizedBox(height: 14),
-            GestureDetector(
-              onTap: _currentLocation,
-              child: CardBox(
-                borderColor: AppColors.purple,
-                child: Row(
-                  children: [
-                    Icon(
-                      CupertinoIcons.location_circle_fill,
-                      color: AppColors.purple,
+  Widget build(BuildContext context) => Scaffold(
+    body: AppScrollPage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PageTopBar(
+            title: widget.selectForResult ? 'Location' : 'Where are you?',
+            onBack: () => Navigator.of(context).pop(),
+          ),
+          const SizedBox(height: 18),
+          if (!widget.selectForResult)
+            WithPlace(
+              builder: (context, place) => place == null
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(bottom: 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(place.label, style: display(25)),
+                          const SizedBox(height: 4),
+                          Text(
+                            place.rough
+                                ? 'Your phone shares only a rough place. Turn on Precise Location for exact distances.'
+                                : place.fromDevice
+                                ? 'From your phone. Distances follow you.'
+                                : 'Chosen by you. Distances start from here.',
+                            style: TextStyle(color: AppColors.muted),
+                          ),
+                        ],
+                      ),
                     ),
-                    SizedBox(width: 12),
-                    Text(
-                      'Use current location',
-                      style: TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                  ],
-                ),
+            ),
+          LocateButton(
+            onFound: (place) => Navigator.of(
+              context,
+            ).pop(widget.selectForResult ? place : null),
+          ),
+          const SizedBox(height: 26),
+          AppTextField(
+            controller: _search,
+            label: 'Search city or area',
+            icon: Icons.search_rounded,
+            onChanged: _find,
+            textInputAction: TextInputAction.search,
+          ),
+          const SizedBox(height: 10),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: BallLoader()),
+            )
+          else if (_error != null)
+            ErrorBanner(message: _error!)
+          else if (_results.isEmpty && _search.text.trim().length >= 3)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Text(
+                'No matching location found. Try a city, district, or address.',
+                style: TextStyle(color: AppColors.muted),
               ),
-            ),
-            const SizedBox(height: 18),
-            if (_loading) const LinearProgressIndicator(),
-            const SizedBox(height: 18),
-            const Text(
-              'Search results',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 12),
-            if (_results.isEmpty &&
-                _search.text.trim().length >= 3 &&
-                !_loading)
-              const CardBox(
-                child: Text(
-                  'No matching location found. Try a city, district, or address.',
-                ),
-              ),
-            for (final area in _results)
-              GestureDetector(
-                onTap: () => setState(() => _selected = area),
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: CardBox(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 14,
+            )
+          else
+            for (final (i, place) in _results.indexed)
+              Rise(
+                key: ValueKey('${place.latitude},${place.longitude}'),
+                index: i,
+                child: InkWell(
+                  onTap: () => _choose(place),
+                  child: Container(
+                    width: double.infinity,
+                    constraints: const BoxConstraints(minHeight: 60),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: AppColors.line)),
                     ),
-                    borderColor: _selected == area
-                        ? AppColors.purple
-                        : AppColors.line,
                     child: Row(
                       children: [
                         Icon(
-                          CupertinoIcons.location,
-                          color: AppColors.muted,
-                          size: 18,
+                          Icons.place_outlined,
+                          color: AppColors.ink,
+                          size: 21,
                         ),
                         const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            area.label,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                        if (_selected == area)
-                          Icon(
-                            CupertinoIcons.checkmark_circle_fill,
-                            color: AppColors.purple,
-                            size: 20,
-                          ),
+                        Expanded(child: Text(place.label)),
                       ],
                     ),
                   ),
                 ),
               ),
-            const SizedBox(height: 12),
-            PrimaryButton(
-              label: widget.selectForResult
-                  ? 'Use this location'
-                  : 'Save Location',
-              onPressed: _selected == null
-                  ? null
-                  : () async {
-                      if (widget.selectForResult) {
-                        if (context.mounted) {
-                          Navigator.of(context).pop(_selected);
-                        }
-                      } else {
-                        await LocationService.instance.setManual(_selected!);
-                        if (context.mounted) Navigator.of(context).pop();
-                      }
-                    },
-            ),
-          ],
-        ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 class MapViewScreen extends StatefulWidget {
@@ -223,16 +213,18 @@ class _MapViewScreenState extends State<MapViewScreen> {
       stream: _courtsStream,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const Scaffold(body: Center(child: BallLoader(size: 72)));
         }
-        final courts = (snapshot.data ?? const <Court>[])
-            .where((court) => court.latitude != null && court.longitude != null)
-            .toList();
+        final found = (snapshot.data ?? const <Court>[]).where(
+          (court) => realPlace(court.latitude, court.longitude),
+        );
         return ValueListenableBuilder<AppLocation?>(
           valueListenable: LocationService.instance.current,
           builder: (context, location, _) {
+            final courts = CatalogService.instance.nearbyCourts(
+              found,
+              location,
+            );
             final center = location != null
                 ? LatLng(location.latitude, location.longitude)
                 : courts.isNotEmpty
@@ -252,6 +244,7 @@ class _MapViewScreenState extends State<MapViewScreen> {
                           urlTemplate:
                               'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                           userAgentPackageName: 'com.playup.playup',
+                          tileBuilder: quietTile,
                           tileProvider: NetworkTileProvider(
                             headers: {
                               'User-Agent':
@@ -268,7 +261,7 @@ class _MapViewScreenState extends State<MapViewScreen> {
                                 height: 44,
                                 child: const Icon(
                                   Icons.my_location,
-                                  color: Colors.blue,
+                                  color: Colors.black,
                                   size: 32,
                                 ),
                               ),
@@ -287,10 +280,17 @@ class _MapViewScreenState extends State<MapViewScreen> {
                                           CourtDetailsScreen(court: court),
                                     ),
                                   ),
-                                  child: Icon(
-                                    CupertinoIcons.placemark_fill,
-                                    color: AppColors.purple,
-                                    size: 42,
+                                  child: DecoratedBox(
+                                    decoration: const BoxDecoration(
+                                      color: Colors.black,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Center(
+                                      child: BallDot(
+                                        sport: court.sport,
+                                        size: 34,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -344,7 +344,7 @@ class _MapViewScreenState extends State<MapViewScreen> {
                             'Courts near you',
                             style: TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -465,9 +465,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _error = null;
     });
     try {
-      await FirebaseFunctions.instanceFor(region: 'me-central1')
-          .httpsCallable('sendPlayUpPasswordReset')
-          .call({'email': _email.text.trim()});
+      try {
+        await FirebaseFunctions.instanceFor(region: 'me-central1')
+            .httpsCallable('sendPlayUpPasswordReset')
+            .call({'email': _email.text.trim()})
+            .timeout(const Duration(seconds: 12));
+      } on FirebaseFunctionsException catch (error) {
+        if (error.code == 'invalid-argument' ||
+            error.code == 'resource-exhausted') {
+          rethrow;
+        }
+        // Firebase's own email still reaches them when our server is down.
+        await FirebaseAuth.instance.sendPasswordResetEmail(
+          email: _email.text.trim(),
+        );
+      } on TimeoutException {
+        await FirebaseAuth.instance.sendPasswordResetEmail(
+          email: _email.text.trim(),
+        );
+      }
       if (!mounted) return;
       await showAdaptiveMessage(
         context,
@@ -525,11 +541,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               onBack: () => Navigator.of(context).pop(),
             ),
             const SizedBox(height: 16),
-            const AuthHeroBanner(caption: 'Reset password'),
+            const Ball(sport: 'Basketball', size: 96, touch: true),
             const SizedBox(height: 20),
             const Text(
               'Forgot your password?',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
@@ -582,7 +598,7 @@ class _OffersManagementScreenState extends State<OffersManagementScreen> {
         icon: const Icon(CupertinoIcons.add, color: Colors.white),
         label: const Text(
           'New Offer',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
         ),
       ),
       body: AppScrollPage(
@@ -633,7 +649,7 @@ class _OffersManagementScreenState extends State<OffersManagementScreen> {
                         child: CardBox(
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 CupertinoIcons.gift_fill,
                                 color: AppColors.gold,
                                 size: 34,
@@ -647,7 +663,7 @@ class _OffersManagementScreenState extends State<OffersManagementScreen> {
                                       (offer.data()['title'] ?? 'Offer')
                                           .toString(),
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
                                     Text(
@@ -732,7 +748,7 @@ class _OffersManagementScreenState extends State<OffersManagementScreen> {
           children: [
             Text(
               id == null ? 'New Offer' : 'Edit Offer',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 16),
             AppTextField(
@@ -796,7 +812,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
         icon: const Icon(CupertinoIcons.add, color: Colors.white),
         label: const Text(
           'New Event',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
         ),
       ),
       body: AppScrollPage(
@@ -861,7 +877,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                                       (event.data()['title'] ?? 'Event')
                                           .toString(),
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
                                     Text(
@@ -955,7 +971,7 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
                 id == null ? 'New Event' : 'Edit Event',
                 style: const TextStyle(
                   fontSize: 20,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 16),
@@ -1012,3 +1028,15 @@ class _EventManagementScreenState extends State<EventManagementScreen> {
 }
 
 // ---------------------------------------------------------------------------
+
+/// Streets in grey, so the courts are the only colour on the map.
+Widget quietTile(BuildContext context, Widget tile, TileImage _) {
+  final night = AppColors.night;
+  final sign = night ? -.82 : 1.0;
+  final add = night ? 226.0 : 0.0;
+  final row = [.2126 * sign, .7152 * sign, .0722 * sign, 0.0, add];
+  return ColorFiltered(
+    colorFilter: ColorFilter.matrix([...row, ...row, ...row, 0, 0, 0, 1, 0]),
+    child: tile,
+  );
+}

@@ -319,6 +319,8 @@ const kArabic = <String, String>{
 
   // Courts
   'Court or area': 'ملعب أو منطقة',
+  'How far is each court?': 'كم يبعد كل ملعب؟',
+  'Finding you…': 'بنحدد مكانك…',
   'Book in the app': 'حجز من التطبيق',
   'No courts found': 'ما لقينا ملاعب',
   'Try another sport or clear your search.': 'جرب رياضة ثانية أو امسح البحث.',
@@ -951,4 +953,66 @@ const kArabic = <String, String>{
   'Weekend Warrior': 'بطل الويكند',
   'Academy Loyal': 'وفي للأكاديمية',
   'Community event': 'فعالية',
+  // Black and white edition
+  'AM': 'ص',
+  'PM': 'م',
+  'N': 'ش',
+  'km': 'كم',
+  'm': 'م',
+  'Tonight': 'الليلة',
+  '{} m': '{} م',
+  '~{} min': '~{} دقيقة',
+  '~{} min walk': '~{} دقيقة مشي',
+  '~{} h': '~{} ساعة',
+  '~{} h {} min': '~{} ساعة و{} دقيقة',
+  'Leave by {}': 'اطلع قبل {}',
+  'Time to leave': 'لازم تطلع هلأ',
+  'Around you': 'حواليك',
+  'Nearest first': 'الأقرب أولًا',
+  'How far is the next game?': 'قديش بتبعد المباراة الجاية؟',
+  'Share your location and every game and court shows its distance and the time to get there.':
+      'شارك موقعك وبنفرجيك بُعد كل مباراة وكل ملعب وقديش بدك وقت لتوصل.',
+  'Choose my area instead': 'بختار منطقتي بنفسي',
+  'Use my location': 'استخدم موقعي',
+  'Open phone settings': 'افتح إعدادات التلفون',
+  'PlayUp may not use your location. Allow it in your phone settings, or choose your area below.':
+      'PlayUp ما عنده إذن لموقعك. اسمح له من إعدادات التلفون، أو اختار منطقتك من تحت.',
+  'Without your location we cannot show distances. You can also choose your area below.':
+      'بدون موقعك ما بنقدر نفرجيك المسافات. بتقدر كمان تختار منطقتك من تحت.',
+  'Location is switched off on your phone. Turn it on and try again.':
+      'الموقع مسكّر على تلفونك. شغّله وجرّب كمان مرة.',
+  'Your phone did not find you. Try again near a window, or choose your area below.':
+      'تلفونك ما لقى مكانك. جرّب جنب شباك، أو اختار منطقتك من تحت.',
+  'The search did not answer. Check your connection and try again.':
+      'البحث ما رد. شوف الإنترنت وجرّب كمان مرة.',
+  'Where you are now': 'مكانك الحالي',
+  'Where are you?': 'وين إنت؟',
+  'From your phone. Distances follow you.': 'من تلفونك. المسافات بتمشي معك.',
+  'Chosen by you. Distances start from here.':
+      'إنت اخترته. المسافات بتنحسب من هون.',
+  'Your phone shares only a rough place. Turn on Precise Location for exact distances.':
+      'تلفونك بيعطي مكان تقريبي بس. شغّل الموقع الدقيق عشان المسافات تكون مزبوطة.',
+  'No games around you yet': 'ما في مباريات حواليك لسا',
+  'Start one and it lights up here for everyone nearby.':
+      'ابدأ وحدة وبتطلع هون لكل اللي قريبين.',
+  'Try again in a moment.': 'جرّب بعد شوي.',
+  'This could not load. Check your connection.':
+      'ما فتحت الصفحة. شوف الإنترنت.',
+  '1 more has no place on the map yet.':
+      'في واحد كمان ما إله مكان على الخريطة لسا.',
+  '{} more have no place on the map yet.':
+      'في {} كمان ما إلهم مكان على الخريطة لسا.',
+  'Your next game is close.': 'مباراتك الجاية قريبة.',
+  'Find a game at your level, see how far it is, and book the court.':
+      'لاقي مباراة على مستواك، شوف قديش بعيدة، واحجز الملعب.',
+  'Continue with email': 'كمّل بالإيميل',
+  'Switch to white': 'حوّل للأبيض',
+  'Switch to black': 'حوّل للأسود',
+  'Black or white': 'أسود أو أبيض',
+  'Black': 'أسود',
+  'White': 'أبيض',
+  'Join the game.': 'انضم للعبة.',
+  'Good to see you.': 'نوّرت.',
+  'At least 8 characters': '8 أحرف أو أكثر',
+  'Loading': 'عم يحمّل',
 };

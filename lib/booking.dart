@@ -258,10 +258,10 @@ class _DayTile extends StatelessWidget {
     button: true,
     selected: selected,
     child: Material(
-      color: selected ? AppColors.violetFill : AppColors.surface,
-      borderRadius: BorderRadius.circular(18),
+      color: selected ? AppColors.ink : AppColors.raised,
+      borderRadius: BorderRadius.circular(courtRadius),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(courtRadius),
         onTap: onTap,
         child: SizedBox(
           width: 64,
@@ -276,7 +276,7 @@ class _DayTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : AppColors.muted,
+                    color: selected ? AppColors.onInk : AppColors.muted,
                   ),
                 ),
               ),
@@ -285,7 +285,7 @@ class _DayTile extends StatelessWidget {
                 '${day.day}',
                 style: display(
                   20,
-                  color: selected ? Colors.white : AppColors.ink,
+                  color: selected ? AppColors.onInk : AppColors.ink,
                 ),
               ),
             ],
@@ -318,18 +318,16 @@ class _SlotTile extends StatelessWidget {
     selected: selected,
     child: Material(
       color: selected
-          ? AppColors.violetFill
+          ? AppColors.ink
           : free
           ? AppColors.surface
           : Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(15),
-        side: BorderSide(
-          color: selected ? AppColors.violetFill : AppColors.line,
-        ),
+        borderRadius: BorderRadius.circular(courtRadius),
+        side: BorderSide(color: selected ? AppColors.ink : AppColors.line),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(courtRadius),
         onTap: free ? onTap : null,
         child: SizedBox(
           width: width,
@@ -359,13 +357,13 @@ class _SlotTile extends StatelessWidget {
                     Icon(
                       Icons.bolt_rounded,
                       size: 13,
-                      color: selected ? Colors.white : AppColors.muted,
+                      color: selected ? AppColors.onInk : AppColors.muted,
                     ),
                   Text(
                     free ? price : 'Taken',
                     style: TextStyle(
                       fontSize: 12,
-                      color: selected ? Colors.white : AppColors.muted,
+                      color: selected ? AppColors.onInk : AppColors.muted,
                     ),
                   ),
                 ],
@@ -692,8 +690,8 @@ class _CourtSummary extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
-      gradient: AppColors.nightGradient,
-      borderRadius: BorderRadius.circular(24),
+      color: AppColors.panel,
+      borderRadius: BorderRadius.circular(courtRadius),
     ),
     height: 128,
     child: Row(
@@ -720,14 +718,14 @@ class _CourtSummary extends StatelessWidget {
                 Text(
                   DateFormat('EEE, d MMM').format(start),
                   style: const TextStyle(
-                    color: Color(0xFFCBD2EE),
+                    color: AppColors.onDark,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
                   timeRange(start, end),
                   style: const TextStyle(
-                    color: AppColors.lime,
+                    color: Colors.white,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -794,16 +792,17 @@ class BookingConfirmationScreen extends StatelessWidget {
                   builder: (_, value, child) =>
                       Transform.scale(scale: value, child: child),
                   child: Container(
-                    width: 92,
-                    height: 92,
+                    width: 104,
+                    height: 104,
                     decoration: BoxDecoration(
-                      color: sure ? AppColors.green : AppColors.violetFill,
-                      borderRadius: BorderRadius.circular(30),
+                      color: sure ? AppColors.ink : Colors.transparent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.ink, width: 3),
                     ),
                     child: Icon(
                       sure ? Icons.check_rounded : Icons.hourglass_top_rounded,
-                      color: Colors.white,
-                      size: 46,
+                      color: sure ? AppColors.onInk : AppColors.ink,
+                      size: 50,
                     ),
                   ),
                 ),
@@ -1122,7 +1121,7 @@ class BookingTile extends StatelessWidget {
             height: 50,
             decoration: BoxDecoration(
               color: sportColor(sport).withValues(alpha: .15),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(courtRadius),
             ),
             child: Icon(sportIcon(sport), color: sportColor(sport)),
           ),

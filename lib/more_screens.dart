@@ -67,7 +67,7 @@ class SelectablePill extends StatelessWidget {
       button: true,
       selected: selected,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(courtRadius),
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();
@@ -78,7 +78,7 @@ class SelectablePill extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
             color: selected ? AppColors.purple : scheme.surface,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(courtRadius),
             border: Border.all(
               color: selected ? AppColors.purple : scheme.outlineVariant,
             ),
@@ -408,13 +408,13 @@ class AchievementsScreen extends StatelessWidget {
                 return Column(
                   children: [
                     CardBox(
-                      color: AppColors.dark,
-                      borderColor: AppColors.dark,
+                      color: AppColors.panel,
+                      borderColor: AppColors.panel,
                       child: Row(
                         children: [
                           const Icon(
                             CupertinoIcons.rosette,
-                            color: AppColors.gold,
+                            color: Colors.white,
                             size: 34,
                           ),
                           const SizedBox(width: 14),
@@ -426,7 +426,7 @@ class AchievementsScreen extends StatelessWidget {
                                   '$unlocked of ${achievements.length} unlocked',
                                   style: const TextStyle(
                                     color: Colors.white,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w800,
                                     fontSize: 16,
                                   ),
                                 ),
@@ -480,7 +480,7 @@ class _AchievementCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         achievement.title,
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
                     if (done)
@@ -554,8 +554,8 @@ class LevelDetailScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     CardBox(
-                      color: AppColors.dark,
-                      borderColor: AppColors.dark,
+                      color: AppColors.panel,
+                      borderColor: AppColors.panel,
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -571,7 +571,7 @@ class LevelDetailScreen extends StatelessWidget {
                                     rank,
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w800,
                                       fontSize: 18,
                                     ),
                                   ),
@@ -593,8 +593,8 @@ class LevelDetailScreen extends StatelessWidget {
                           Text(
                             '${formatThousands(xp)} XP • ${formatThousands((nextXp - xp).clamp(0, nextXp))} to next level',
                             style: const TextStyle(
-                              color: AppColors.gold,
-                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ],
@@ -605,7 +605,7 @@ class LevelDetailScreen extends StatelessWidget {
                       'Your sports',
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -631,7 +631,7 @@ class LevelDetailScreen extends StatelessWidget {
                                   child: Text(
                                     sport,
                                     style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ),
@@ -653,7 +653,7 @@ class LevelDetailScreen extends StatelessWidget {
             const SizedBox(height: 22),
             const Text(
               'XP history',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -676,7 +676,7 @@ class LevelDetailScreen extends StatelessWidget {
                         child: CardBox(
                           child: Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 CupertinoIcons.bolt_fill,
                                 color: AppColors.gold,
                               ),
@@ -694,7 +694,7 @@ class LevelDetailScreen extends StatelessWidget {
                                 '${(row.data()['delta'] as num?)?.toInt() ?? 0} XP',
                                 style: TextStyle(
                                   color: AppColors.green,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ],
@@ -884,9 +884,9 @@ class _AcademyCard extends StatelessWidget {
 
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(courtRadius),
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(courtRadius),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => AcademyProfileScreen(academy: academy),
@@ -914,7 +914,7 @@ class _AcademyCard extends StatelessWidget {
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0xD9071A15)],
+                            colors: [Colors.transparent, Color(0xD9000000)],
                             stops: [0.3, 1],
                           ),
                         ),
@@ -936,7 +936,7 @@ class _AcademyCard extends StatelessWidget {
                               'FEATURED',
                               style: TextStyle(
                                 color: AppColors.dark,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
                                 fontSize: 10,
                               ),
                             ),
@@ -955,7 +955,7 @@ class _AcademyCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
                                 fontSize: 19,
                                 height: 1.1,
                               ),
@@ -983,7 +983,7 @@ class _AcademyCard extends StatelessWidget {
                 child: Row(
                   children: [
                     if (_academyRatingIsValid(academy.rating)) ...[
-                      const Icon(
+                      Icon(
                         CupertinoIcons.star_fill,
                         color: AppColors.gold,
                         size: 15,
@@ -1219,7 +1219,7 @@ class _AcademyProfileScreenState extends State<AcademyProfileScreen> {
                             children: [
                               const Icon(
                                 CupertinoIcons.checkmark_seal_fill,
-                                color: Color(0xFF91F0B7),
+                                color: Color(0xFFFFFFFF),
                                 size: 15,
                               ),
                               const SizedBox(width: 6),
@@ -1228,9 +1228,9 @@ class _AcademyProfileScreenState extends State<AcademyProfileScreen> {
                                     ? 'FEATURED ACADEMY'
                                     : 'SPORTS ACADEMY',
                                 style: const TextStyle(
-                                  color: Color(0xFFBDF7D0),
+                                  color: Color(0xFFB4B4B4),
                                   fontSize: 10,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                   letterSpacing: 1.1,
                                 ),
                               ),
@@ -1245,7 +1245,7 @@ class _AcademyProfileScreenState extends State<AcademyProfileScreen> {
                               color: Colors.white,
                               fontSize: 24,
                               height: 1.05,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                               shadows: [
                                 Shadow(color: Colors.black54, blurRadius: 8),
                               ],
@@ -1304,7 +1304,9 @@ class _AcademyProfileScreenState extends State<AcademyProfileScreen> {
                                   color: Colors.white.withValues(
                                     alpha: index == _activeHeroPage ? .95 : .55,
                                   ),
-                                  borderRadius: BorderRadius.circular(20),
+                                  borderRadius: BorderRadius.circular(
+                                    courtRadius,
+                                  ),
                                 ),
                               ),
                           ],
@@ -1352,12 +1354,12 @@ class _AcademyProfileScreenState extends State<AcademyProfileScreen> {
                               ? AppColors.ink
                               : Colors.white,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(courtRadius),
                           ),
                         ),
                         child: Text(
                           _following ? 'Following' : 'Follow',
-                          style: const TextStyle(fontWeight: FontWeight.w900),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),
@@ -1378,7 +1380,7 @@ class _AcademyProfileScreenState extends State<AcademyProfileScreen> {
                               style: TextStyle(
                                 color: AppColors.green,
                                 fontSize: 10,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
                                 letterSpacing: 1.05,
                               ),
                             ),
@@ -1388,7 +1390,7 @@ class _AcademyProfileScreenState extends State<AcademyProfileScreen> {
                               style: TextStyle(
                                 fontSize: 20,
                                 height: 1.12,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ],
@@ -1475,7 +1477,7 @@ class _AcademyProfileScreenState extends State<AcademyProfileScreen> {
                         return Padding(
                           padding: const EdgeInsets.only(right: 10, bottom: 3),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(courtRadius),
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => _AcademyProgramDetailsScreen(
@@ -1500,7 +1502,7 @@ class _AcademyProfileScreenState extends State<AcademyProfileScreen> {
                 const SizedBox(height: 16),
                 const Text(
                   'About',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -1787,7 +1789,7 @@ class _AcademyProgramDetailsScreenState
               ),
               const SizedBox(height: 14),
               ClipRRect(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(courtRadius),
                 child: SizedBox(
                   height: 250,
                   child: Stack(
@@ -1828,7 +1830,9 @@ class _AcademyProgramDetailsScreenState
                                     color: Colors.white.withValues(
                                       alpha: _active == i ? .95 : .55,
                                     ),
-                                    borderRadius: BorderRadius.circular(20),
+                                    borderRadius: BorderRadius.circular(
+                                      courtRadius,
+                                    ),
                                   ),
                                 ),
                             ],
@@ -1844,7 +1848,7 @@ class _AcademyProgramDetailsScreenState
                 style: TextStyle(
                   color: AppColors.green,
                   fontSize: 11,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: .8,
                 ),
               ),
@@ -1852,7 +1856,7 @@ class _AcademyProgramDetailsScreenState
               Text(
                 widget.title,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 6),
@@ -1912,7 +1916,7 @@ class _AcademyProgramDetailsScreenState
                             ? 'Ask for current pricing'
                             : widget.price,
                         style: const TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           fontSize: 18,
                         ),
                       ),
@@ -2066,7 +2070,7 @@ class _EventCard extends StatelessWidget {
                     children: [
                       Text(
                         event.title,
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       if (event.date.isNotEmpty) ...[
                         const SizedBox(height: 3),
@@ -2110,7 +2114,7 @@ class _EventCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(CupertinoIcons.chevron_right, color: AppColors.muted),
+                Icon(Icons.chevron_right_rounded, color: AppColors.muted),
               ],
             ),
           ),
@@ -2165,7 +2169,7 @@ class _PackageCardLayout extends StatelessWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [Color(0xFF0B1628), Color(0xFF1F7A8C)],
+                          colors: [AppColors.dark, AppColors.dark2],
                         ),
                       ),
                       child: Center(
@@ -2195,7 +2199,7 @@ class _PackageCardLayout extends StatelessWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Color(0xCC071A15)],
+                          colors: [Colors.transparent, Color(0xCC000000)],
                         ),
                       ),
                     ),
@@ -2211,7 +2215,7 @@ class _PackageCardLayout extends StatelessWidget {
                           color: Colors.white,
                           fontSize: 10,
                           height: 1.15,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: .55,
                         ),
                       ),
@@ -2239,7 +2243,7 @@ class _PackageCardLayout extends StatelessWidget {
                           style: TextStyle(
                             color: theme.colorScheme.primary,
                             fontSize: 9,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w800,
                             letterSpacing: .65,
                           ),
                         ),
@@ -2251,7 +2255,7 @@ class _PackageCardLayout extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         height: 1.15,
                       ),
                     ),
@@ -2316,7 +2320,7 @@ class _PackageDetailPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final foreground = emphasized
-        ? const Color(0xFF07241F)
+        ? const Color(0xFF1B1B1B)
         : Theme.of(context).colorScheme.onSurface;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 32, maxWidth: 148),
@@ -2324,7 +2328,7 @@ class _PackageDetailPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         decoration: BoxDecoration(
           color: emphasized
-              ? const Color(0xFF72E5C2)
+              ? const Color(0xFFFFFFFF)
               : Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(11),
         ),
@@ -2423,9 +2427,9 @@ class _AcademyExpandablePanel extends StatelessWidget {
             label: '$title, $subtitle',
             child: Material(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(19),
+              borderRadius: BorderRadius.circular(courtRadius),
               child: InkWell(
-                borderRadius: BorderRadius.circular(19),
+                borderRadius: BorderRadius.circular(courtRadius),
                 onTap: () {
                   HapticFeedback.selectionClick();
                   onToggle();
@@ -2441,7 +2445,7 @@ class _AcademyExpandablePanel extends StatelessWidget {
                           height: 43,
                           decoration: BoxDecoration(
                             color: theme.colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(courtRadius),
                           ),
                           child: Icon(
                             icon,
@@ -2458,7 +2462,7 @@ class _AcademyExpandablePanel extends StatelessWidget {
                               Text(
                                 title,
                                 style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -2479,7 +2483,7 @@ class _AcademyExpandablePanel extends StatelessWidget {
                           duration: const Duration(milliseconds: 240),
                           curve: Curves.easeInOutCubic,
                           child: Icon(
-                            CupertinoIcons.chevron_down,
+                            Icons.expand_more_rounded,
                             color: theme.colorScheme.onSurfaceVariant,
                             size: 18,
                           ),
@@ -2564,9 +2568,9 @@ class _AcademyCourtRow extends StatelessWidget {
       children: [
         Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(courtRadius),
           child: InkWell(
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(courtRadius),
             onTap: () {
               HapticFeedback.selectionClick();
               Navigator.of(context).push(
@@ -2596,7 +2600,7 @@ class _AcademyCourtRow extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -2638,7 +2642,7 @@ class _AcademyCourtRow extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Icon(
-                      CupertinoIcons.chevron_right,
+                      Icons.chevron_right_rounded,
                       size: 16,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -2938,7 +2942,7 @@ class HelpCenterScreen extends StatelessWidget {
             const SizedBox(height: 18),
             const Text(
               'How can we help?',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 16),
             for (final topic in topics)

@@ -35,10 +35,21 @@ class _BookScreenState extends State<BookScreen> {
       children: [
         PageTopBar(
           title: 'Courts',
-          action: IconButton(
-            tooltip: tr('Map'),
-            onPressed: () => openPage(context, const MapViewScreen()),
-            icon: const Icon(Icons.map_outlined),
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: tr('Around you'),
+                onPressed: () =>
+                    openPage(context, const RadarScreen(showCourts: true)),
+                icon: const Icon(Icons.radar_rounded),
+              ),
+              IconButton(
+                tooltip: tr('Map'),
+                onPressed: () => openPage(context, const MapViewScreen()),
+                icon: const Icon(Icons.map_outlined),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 10),
@@ -111,10 +122,18 @@ class _BookScreenState extends State<BookScreen> {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  for (final court in courts)
+                  if (location == null && courts.isNotEmpty) ...[
+                    const LocateButton(ask: 'How far is each court?'),
+                    const SizedBox(height: 18),
+                  ],
+                  for (final (i, court) in courts.indexed)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: CourtListCard(court: court),
+                      key: ValueKey(court.id),
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Rise(
+                        index: i,
+                        child: CourtListCard(court: court),
+                      ),
                     ),
                   if (courts.isEmpty && !snapshot.hasError)
                     EmptyState(
@@ -181,13 +200,16 @@ class CourtDetailsScreen extends StatelessWidget {
                 Text(court.name, style: display(26, weight: FontWeight.w800)),
                 const SizedBox(height: 10),
                 Wrap(
-                  spacing: 7,
-                  runSpacing: 7,
+                  spacing: 16,
+                  runSpacing: 8,
                   children: [
-                    Tag(
-                      court.sport,
-                      icon: sportIcon(court.sport),
-                      color: AppColors.violet,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        BallDot(sport: court.sport, size: 18),
+                        const SizedBox(width: 6),
+                        Tag(court.sport, color: AppColors.ink),
+                      ],
                     ),
                     if (hasRating)
                       Tag(
@@ -204,9 +226,59 @@ class CourtDetailsScreen extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
-                CardBox(
-                  padding: const EdgeInsets.all(14),
-                  onTap: () {
+                WithPlace(
+                  builder: (context, place) {
+                    final km = court.distanceKmFrom(place);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (km != null) ...[
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                kmLabel(km).split(' ').first,
+                                style: digits(44),
+                              ),
+                              const SizedBox(width: 5),
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(
+                                  kmLabel(km).split(' ').last,
+                                  style: display(18),
+                                ),
+                              ),
+                              if (tripLabel(km).isNotEmpty) ...[
+                                const SizedBox(width: 12),
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    tripLabel(km),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                        ],
+                        if (court.address.isNotEmpty)
+                          Text(
+                            court.address,
+                            style: TextStyle(color: AppColors.muted),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
+                PrimaryButton(
+                  label: 'Directions',
+                  icon: Icons.directions_rounded,
+                  onPressed: () {
                     final link = MapLinks.googleDirections(
                       name: court.name,
                       address: court.address,
@@ -215,21 +287,6 @@ class CourtDetailsScreen extends StatelessWidget {
                     );
                     if (link != null) openLink(context, link);
                   },
-                  child: Row(
-                    children: [
-                      Icon(Icons.place_rounded, color: AppColors.violet),
-                      const SizedBox(width: 11),
-                      Expanded(child: Text(courtPlace(court))),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Directions',
-                        style: TextStyle(
-                          color: AppColors.violet,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -272,11 +329,7 @@ class CourtDetailsScreen extends StatelessWidget {
                       children: [
                         const SectionHeader(title: 'Games here'),
                         const SizedBox(height: 10),
-                        for (final game in games)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: OpenMatchCard(match: game),
-                          ),
+                        for (final game in games) OpenMatchCard(match: game),
                         if (games.isEmpty)
                           CardBox(
                             onTap: () => startGame(context, sport: court.sport),
@@ -344,7 +397,7 @@ class _PhotosState extends State<_Photos> {
         ? [courtImage(court)]
         : court.galleryImages;
     return SizedBox(
-      height: 290,
+      height: 340,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -356,7 +409,26 @@ class _PhotosState extends State<_Photos> {
               onPageChanged: (page) => setState(() => _page = page),
               children: [
                 for (final image in images)
-                  SportPicture(url: image, sport: court.sport),
+                  TweenAnimationBuilder(
+                    // The picture wakes up from black and white.
+                    tween: Tween(begin: 0.0, end: 1.0),
+                    duration: const Duration(milliseconds: 900),
+                    curve: const Interval(.25, 1, curve: Curves.easeInOut),
+                    builder: (_, value, _) => Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        SportPicture(url: image, sport: court.sport),
+                        Opacity(
+                          opacity: value,
+                          child: SportPicture(
+                            url: image,
+                            sport: court.sport,
+                            inColour: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -549,7 +621,7 @@ class _Rank extends StatelessWidget {
               '$place',
               style: display(
                 first ? 26 : 17,
-                color: first ? AppColors.lime : text,
+                color: first ? Colors.white : text,
               ),
             ),
           ),
@@ -572,7 +644,7 @@ class _Rank extends StatelessWidget {
                 Text(
                   'Level ${profile['level'] ?? 1}',
                   style: TextStyle(
-                    color: first ? const Color(0xFFCBD2EE) : AppColors.muted,
+                    color: first ? AppColors.onDark : AppColors.muted,
                     fontSize: 13,
                   ),
                 ),

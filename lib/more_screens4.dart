@@ -55,7 +55,7 @@ class _CancelBookingScreenState extends State<CancelBookingScreen> {
             const SizedBox(height: 18),
             const Text(
               'Why are you cancelling?',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
@@ -108,14 +108,14 @@ class _CancelBookingScreenState extends State<CancelBookingScreen> {
                   backgroundColor: AppColors.danger,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(courtRadius),
                   ),
                 ),
                 child: _busy
                     ? const CupertinoActivityIndicator(color: Colors.white)
                     : const Text(
                         'Cancel Booking',
-                        style: TextStyle(fontWeight: FontWeight.w900),
+                        style: TextStyle(fontWeight: FontWeight.w800),
                       ),
               ),
             ),

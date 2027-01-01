@@ -97,7 +97,7 @@ class _MultiCourtTimelineScreenState extends State<MultiCourtTimelineScreen> {
                       'Multi-Court Timeline',
                       style: TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
@@ -141,7 +141,7 @@ class _MultiCourtTimelineScreenState extends State<MultiCourtTimelineScreen> {
                         color: selected
                             ? scheme.primary
                             : scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(courtRadius),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -165,7 +165,7 @@ class _MultiCourtTimelineScreenState extends State<MultiCourtTimelineScreen> {
                             style: TextStyle(
                               color: selected ? Colors.white : scheme.onSurface,
                               fontSize: 14,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ],
@@ -254,7 +254,7 @@ class _MultiCourtTimelineScreenState extends State<MultiCourtTimelineScreen> {
                                         overflow: TextOverflow.ellipsis,
                                         textAlign: TextAlign.center,
                                         style: const TextStyle(
-                                          fontWeight: FontWeight.w900,
+                                          fontWeight: FontWeight.w800,
                                           fontSize: 13,
                                         ),
                                       ),
@@ -418,7 +418,7 @@ class _MultiCourtTimelineScreenState extends State<MultiCourtTimelineScreen> {
                   : label,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w800,
                 color: canBook
                     ? (isPeak
                           ? const Color(0xFFB8860B)
@@ -431,7 +431,7 @@ class _MultiCourtTimelineScreenState extends State<MultiCourtTimelineScreen> {
                 '★ Peak',
                 style: TextStyle(
                   fontSize: 9,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w800,
                   color: Color(0xFFB8860B),
                 ),
               ),
