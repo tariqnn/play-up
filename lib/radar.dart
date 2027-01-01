@@ -98,6 +98,11 @@ class _LocateButtonState extends State<LocateButton> {
             onPressed: _problem!.settings,
             child: const Text('Open phone settings'),
           ),
+        if (widget.ask != null)
+          TextButton(
+            onPressed: () => openPage(context, const LocationPickerScreen()),
+            child: const Text('Choose my area instead'),
+          ),
       ],
     ],
   );
