@@ -220,9 +220,16 @@ class LocationService with WidgetsBindingObserver {
 
   Future<List<AppLocation>> search(String query) async {
     if (query.trim().length < 3) return const [];
+    // Jordan first: "Khalda" is also a village in India.
+    final near = await _search(query, country: 'jo');
+    return near.isNotEmpty ? near : _search(query);
+  }
+
+  Future<List<AppLocation>> _search(String query, {String? country}) async {
     final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
       'format': 'jsonv2',
       'q': query.trim(),
+      'countrycodes': ?country,
       'limit': '6',
       'addressdetails': '1',
       'accept-language': AppLang.code.value,

@@ -985,6 +985,7 @@ const kArabic = <String, String>{
       'تلفونك ما لقى مكانك. جرّب جنب شباك، أو اختار منطقتك من تحت.',
   'The search did not answer. Check your connection and try again.':
       'البحث ما رد. شوف الإنترنت وجرّب كمان مرة.',
+  'Change': 'غيّر',
   'Where you are now': 'مكانك الحالي',
   'Where are you?': 'وين إنت؟',
   'From your phone. Distances follow you.': 'من تلفونك. المسافات بتمشي معك.',

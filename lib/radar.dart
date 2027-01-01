@@ -108,6 +108,45 @@ class _LocateButtonState extends State<LocateButton> {
   );
 }
 
+/// Where the distances start from, and the way to change it.
+class DistancesFrom extends StatelessWidget {
+  const DistancesFrom({super.key});
+
+  @override
+  Widget build(BuildContext context) => WithPlace(
+    builder: (context, place) => place == null
+        ? const SizedBox.shrink()
+        : InkWell(
+            borderRadius: BorderRadius.circular(courtRadius),
+            onTap: () => openPage(context, const LocationPickerScreen()),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  Icon(
+                    place.fromDevice
+                        ? Icons.near_me_rounded
+                        : Icons.place_rounded,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      place.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text('Change', style: TextStyle(color: AppColors.muted)),
+                ],
+              ),
+            ),
+          ),
+  );
+}
+
 /// One thing on the radar: a game as its ball, a court as a small court.
 class _Blip {
   const _Blip({
@@ -192,6 +231,8 @@ class _RadarScreenState extends State<RadarScreen>
               _chosen = null;
             }),
           ),
+          const SizedBox(height: 4),
+          const DistancesFrom(),
           if (_tab == 0) ...[
             const SizedBox(height: 10),
             EdgeStrip(

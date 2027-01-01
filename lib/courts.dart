@@ -126,6 +126,7 @@ class _BookScreenState extends State<BookScreen> {
                     const LocateButton(ask: 'How far is each court?'),
                     const SizedBox(height: 18),
                   ],
+                  if (courts.isNotEmpty) const DistancesFrom(),
                   for (final (i, court) in courts.indexed)
                     Padding(
                       key: ValueKey(court.id),

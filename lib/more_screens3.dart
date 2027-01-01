@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'main.dart';
+import 'areas.dart';
 import 'location_service.dart';
 import 'catalog.dart';
 import 'academy_service.dart';
@@ -34,6 +35,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   bool _loading = false;
   Timer? _debounce;
   int _asked = 0;
+
+  /// Exact spots (a court, a meeting point) still come from the map search.
+  List<Area> get _areas =>
+      widget.selectForResult ? const [] : findAreas(_search.text);
 
   void _find(String query) {
     _debounce?.cancel();
@@ -138,6 +143,43 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             textInputAction: TextInputAction.search,
           ),
           const SizedBox(height: 10),
+          if (!widget.selectForResult && _search.text.trim().isEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final area in const [...ammanAreas, ...cityAreas])
+                  ActionChip(
+                    label: Text(AppLang.code.value == 'ar' ? area.ar : area.en),
+                    onPressed: () => _choose(area.place),
+                  ),
+              ],
+            ),
+          ],
+          for (final area in _areas)
+            InkWell(
+              onTap: () => _choose(area.place),
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(minHeight: 60),
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.line)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.place_outlined),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        area.place.label,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
@@ -145,7 +187,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             )
           else if (_error != null)
             ErrorBanner(message: _error!)
-          else if (_results.isEmpty && _search.text.trim().length >= 3)
+          else if (_results.isEmpty &&
+              _areas.isEmpty &&
+              _search.text.trim().length >= 3)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
               child: Text(
