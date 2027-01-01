@@ -5,10 +5,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'booking.dart';
-import 'design_system.dart';
-import 'game_screen.dart';
-import 'kit.dart';
 import 'main.dart';
 import 'map_links.dart';
 import 'more_screens4.dart';

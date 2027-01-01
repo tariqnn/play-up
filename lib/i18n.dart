@@ -235,7 +235,7 @@ class Text extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (span != null)
+    if (span != null) {
       return m.Text.rich(
         span!,
         style: style,
@@ -251,6 +251,7 @@ class Text extends StatelessWidget {
         textWidthBasis: textWidthBasis,
         textHeightBehavior: textHeightBehavior,
       );
+    }
     final shown = asWritten ? gameName(data!) : tr(data!);
     // English words and lone numbers keep their own order inside Arabic pages.
     final latin =

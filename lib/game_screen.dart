@@ -2,11 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
-import 'booking.dart';
-import 'design_system.dart';
-import 'games.dart';
 import 'games_domain.dart';
-import 'kit.dart';
 import 'main.dart';
 import 'map_links.dart';
 import 'more_screens4.dart' show CancelBookingScreen;
@@ -1172,7 +1168,7 @@ class _TeamsSheetState extends State<TeamsSheet> {
 
   double _average(List<String> team) => team.isEmpty
       ? 0
-      : team.fold<double>(0, (sum, id) => sum + _ratings![id]!) / team.length;
+      : team.fold<double>(0, (total, id) => total + _ratings![id]!) / team.length;
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(

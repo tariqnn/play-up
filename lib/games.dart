@@ -8,11 +8,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'booking_domain.dart';
-import 'booking.dart';
 import 'catalog.dart';
-import 'design_system.dart';
 import 'games_domain.dart';
-import 'kit.dart';
 import 'location_service.dart';
 import 'main.dart';
 import 'ui.dart';

@@ -7,11 +7,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'catalog.dart';
-import 'design_system.dart';
-import 'game_screen.dart';
-import 'games.dart';
 import 'games_domain.dart';
-import 'kit.dart';
 import 'location_service.dart';
 import 'main.dart';
 import 'more_screens.dart';

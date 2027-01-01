@@ -1,8 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/cupertino.dart' hide Text;
 import 'package:flutter/services.dart';
 
-import 'design_system.dart';
 import 'location_service.dart';
 import 'main.dart';
 import 'ui.dart';

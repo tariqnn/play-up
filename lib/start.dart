@@ -1,10 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'design_system.dart';
-import 'games.dart';
 import 'games_domain.dart';
-import 'home.dart';
-import 'kit.dart';
 import 'main.dart';
 import 'ui.dart';
 

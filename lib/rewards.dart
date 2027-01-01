@@ -9,11 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'catalog.dart';
-import 'design_system.dart';
-import 'game_screen.dart';
-import 'games.dart';
 import 'games_domain.dart';
-import 'kit.dart';
 import 'main.dart';
 import 'ui.dart';
 
