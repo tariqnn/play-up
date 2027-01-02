@@ -37,6 +37,9 @@ Future<Map<String, dynamic>> callServer(
     throw DomainValidationException(
       error.code == 'unavailable' || error.code == 'internal'
           ? 'No answer from PlayUp. Check your connection and try again.'
+          // The server does not know this action yet.
+          : error.message == 'NOT_FOUND'
+          ? 'This is not open yet. Please try again in a few days.'
           : error.message ?? 'Something went wrong. Please try again.',
     );
   }

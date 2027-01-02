@@ -42,6 +42,8 @@ const kArabic = <String, String>{
   'Something went wrong. Please try again.': 'صار خطأ. حاول مرة ثانية.',
   'No answer from PlayUp. Check your connection and try again.':
       'ما وصل رد. تأكد من الإنترنت وحاول مرة ثانية.',
+  'This is not open yet. Please try again in a few days.':
+      'هالميزة لسا ما انفتحت. جرّب بعد كم يوم.',
   'This could not be opened on your phone.': 'ما قدرنا نفتحها على تلفونك.',
 
   // Sports and roles
