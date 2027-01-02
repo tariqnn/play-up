@@ -38,6 +38,20 @@ export function canHostExternalMatches(data: Record<string, unknown>): boolean {
   return data.role === "superAdmin" || permissions.includes("matchmaking.manage");
 }
 
+/** What an organiser adds for a game at their own place, or the sentence that says what is wrong. */
+export function hostedGameDetails(data: Record<string, unknown> | undefined):
+  {priceMinor: number; durationMinutes: number; hostPlays: boolean; phone: string} | string {
+  const priceMinor = Number(data?.priceMinor ?? 0);
+  if (!Number.isInteger(priceMinor) || priceMinor < 0 || priceMinor > 10_000) return "The price must be between 0 and 100 JOD.";
+  const durationMinutes = Number(data?.durationMinutes ?? 60);
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 30 || durationMinutes > 300 || durationMinutes % 30 !== 0) {
+    return "The game must last between 30 minutes and 5 hours.";
+  }
+  const phone = typeof data?.phone === "string" ? data.phone.replace(/[\s()-]/g, "") : "";
+  if (phone && !/^\+?\d{9,15}$/.test(phone)) return "Write a correct phone number.";
+  return {priceMinor, durationMinutes, hostPlays: data?.hostPlays !== false, phone};
+}
+
 export function calculateTotal(input: PricingInput): {
   subtotalMinor: number;
   discountMinor: number;

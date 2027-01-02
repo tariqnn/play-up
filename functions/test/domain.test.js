@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const {rateTeams, isFairSplit, audienceAllows, matchOutcome, calculateTotal, calculateSettlement, overlaps, assertTransition, calculateEffectiveHourlyRate, calculateRatingDelta, calculateNextReliability, canHostExternalMatches, canPublishPublicProfile, userBlockDocumentId} = require("../lib/domain.js");
+const {rateTeams, isFairSplit, audienceAllows, matchOutcome, calculateTotal, calculateSettlement, overlaps, assertTransition, calculateEffectiveHourlyRate, calculateRatingDelta, calculateNextReliability, canHostExternalMatches, hostedGameDetails, canPublishPublicProfile, userBlockDocumentId} = require("../lib/domain.js");
 const {buildAuthEmail, playUpActionLink} = require("../lib/auth-email.js");
 
 test("public profiles exclude guests, demo accounts, test names, and private users", () => {
@@ -154,4 +154,13 @@ test("notification titles have an Arabic version and keep the player's name", ()
   assert.equal(arabicTitle("Omar joined your game"), "Omar دخل مباراتك");
   assert.equal(arabicTitle("New cash booking for Court 1"), "حجز جديد على Court 1");
   assert.equal(arabicTitle("Something else"), "Something else");
+});
+
+test("a game at the organiser's own place needs sensible details", () => {
+  assert.deepEqual(hostedGameDetails({priceMinor: 500, durationMinutes: 90, hostPlays: false, phone: "079 555-1234"}),
+    {priceMinor: 500, durationMinutes: 90, hostPlays: false, phone: "0795551234"});
+  assert.deepEqual(hostedGameDetails(undefined), {priceMinor: 0, durationMinutes: 60, hostPlays: true, phone: ""});
+  for (const bad of [{priceMinor: -1}, {priceMinor: 10.5}, {priceMinor: 20000}, {durationMinutes: 45}, {durationMinutes: 600}, {phone: "12"}, {phone: "call me"}]) {
+    assert.equal(typeof hostedGameDetails(bad), "string");
+  }
 });

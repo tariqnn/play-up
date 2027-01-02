@@ -10,6 +10,7 @@ import 'catalog.dart';
 import 'location_service.dart';
 import 'main.dart';
 import 'more_screens.dart';
+import 'review_games.dart';
 import 'more_screens2.dart';
 import 'more_screens3.dart';
 import 'profile_screen.dart';
@@ -1153,6 +1154,7 @@ class NotificationsScreen extends StatelessWidget {
     'spotOpened' => Icons.event_seat_rounded,
     'scoreToConfirm' || 'scoreConfirmed' => Icons.scoreboard_rounded,
     'rematch' => Icons.replay_rounded,
+    'gameReview' || 'gameApproved' => Icons.fact_check_rounded,
     _ when type.startsWith('match') => Icons.sports_rounded,
     _ when type.toLowerCase().contains('booking') => Icons.stadium_rounded,
     _ when type.toLowerCase().contains('friend') => Icons.group_add_rounded,
@@ -1237,7 +1239,9 @@ class NotificationsScreen extends StatelessWidget {
 /// Opens what an alert is about, from the list or from a phone notification.
 void openFromAlert(NavigatorState navigator, Map<String, dynamic> alert) {
   final matchId = (alert['matchId'] ?? '').toString();
-  final Widget? page = matchId.isNotEmpty
+  final Widget? page = alert['type'] == 'gameReview'
+      ? const ReviewGamesScreen()
+      : matchId.isNotEmpty
       ? MatchDetailsScreen(matchId: matchId)
       : (alert['bookingId'] ?? '').toString().isNotEmpty
       ? const MyBookingsScreen()

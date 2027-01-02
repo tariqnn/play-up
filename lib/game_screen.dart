@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import 'games_domain.dart';
+import 'location_service.dart';
 import 'main.dart';
 import 'map_links.dart';
+import 'more_screens3.dart' show LocationPickerScreen;
 import 'more_screens4.dart' show CancelBookingScreen;
 import 'ui.dart';
 
@@ -140,8 +142,31 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (game.cancelled) ...[
+                if (game.declined) ...[
+                  ErrorBanner(
+                    message: game.declineReason.isEmpty
+                        ? 'This game was not approved.'
+                        : game.declineReason,
+                  ),
+                  const SizedBox(height: 16),
+                ] else if (game.cancelled) ...[
                   const ErrorBanner(message: 'This game was cancelled.'),
+                  const SizedBox(height: 16),
+                ] else if (game.pending) ...[
+                  CardBox(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.hourglass_top_rounded),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'PlayUp is checking this game. Players see it once it is approved.',
+                            style: display(14.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: 16),
                 ],
                 if (joined && game.started && !game.cancelled) ...[
@@ -166,7 +191,9 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                 const SizedBox(height: 10),
                 LineUp(
                   game: game,
-                  onInvite: game.started ? null : () => shareGame(game),
+                  onInvite: game.started || game.pending || game.cancelled
+                      ? null
+                      : () => shareGame(game),
                 ),
                 if (game.waitlist.isNotEmpty) ...[
                   const SizedBox(height: 10),
@@ -211,7 +238,24 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (joined && !game.cancelled)
+                if (!game.onCourt && game.totalMinor > 0) ...[
+                  CardBox(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.payments_outlined),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Pay cash at the court: ${tr(game.pricePerPlayer)}',
+                            style: display(14.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if ((joined || hosting) && !game.cancelled)
                   Row(
                     children: [
                       Expanded(
@@ -281,7 +325,9 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
                     nameOf: game.nameOf,
                   ),
                 ],
-                if (joined && !game.started && !game.cancelled) ...[
+                if ((joined || hosting) &&
+                    !game.started &&
+                    !game.cancelled) ...[
                   const SizedBox(height: 18),
                   Center(
                     child: TextButton(
@@ -305,7 +351,9 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
   }
 
   Widget? _bar(OpenMatch game, bool joined, bool hosting) {
-    if (game.cancelled || (!joined && game.started)) return null;
+    if (game.cancelled || game.pending || (!joined && game.started)) {
+      return null;
+    }
     final waiting = game.waitlist.contains(myId);
     final Widget button;
     if (joined && game.started) {
@@ -314,7 +362,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
         icon: Icons.replay_rounded,
         onPressed: () => startGame(context, again: game),
       );
-    } else if (joined) {
+    } else if (joined || hosting) {
       button = PrimaryButton(
         label: game.full ? 'Share game' : 'Invite players',
         icon: Icons.ios_share_rounded,
@@ -1366,6 +1414,11 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   List<Court>? _courts;
   String? _courtError;
   bool _canHostAnywhere = false;
+  bool _hostPlays = false;
+  int _price = 5;
+  int _minutes = 60;
+  AppLocation? _spot;
+  final _phone = TextEditingController();
   bool _anywhere = false;
   bool _busy = false;
   final _title = TextEditingController();
@@ -1375,6 +1428,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
 
   bool get _outdoors => _sport == 'Running' || _sport == 'Cycling';
   bool get _noCourt => _outdoors || _anywhere;
+  bool get _ownPlace => !_outdoors && _anywhere;
 
   DateTime _firstStart() {
     final now = DateTime.now();
@@ -1416,6 +1470,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
   void dispose() {
     _title.dispose();
     _place.dispose();
+    _phone.dispose();
     _distance.dispose();
     _notes.dispose();
     super.dispose();
@@ -1480,6 +1535,15 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
       showNote(context, 'Add the distance or a note about the route.');
       return;
     }
+    if (_ownPlace &&
+        !_canHostAnywhere &&
+        _phone.text.replaceAll(RegExp(r'[^0-9]'), '').length < 9) {
+      showNote(
+        context,
+        'Write your phone number. We call to confirm the game.',
+      );
+      return;
+    }
     setState(() => _busy = true);
     final title = _title.text.trim().isEmpty ? _autoTitle : _title.text.trim();
     try {
@@ -1499,14 +1563,30 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
             'venueNote': _place.text.trim(),
             'activityDistance': _distance.text.trim(),
             'activityNotes': _notes.text.trim(),
-            if (_outdoors) 'communityGroupId': _sport.toLowerCase(),
+            if (_outdoors)
+              'communityGroupId': _sport.toLowerCase()
+            else ...{
+              'priceMinor': _price * 100,
+              'durationMinutes': _minutes,
+              'hostPlays': _hostPlays,
+              'phone': _phone.text.trim(),
+              if (_spot case final AppLocation spot) ...{
+                'latitude': spot.latitude,
+                'longitude': spot.longitude,
+              },
+            },
           } else
             'courtId': _court!.id,
         },
       );
       if (!mounted) return;
       HapticFeedback.mediumImpact();
-      showNote(context, 'Your game is live. Invite your friends.');
+      showNote(
+        context,
+        result['pending'] == true
+            ? 'Sent. We will tell you when it is approved.'
+            : 'Your game is live. Invite your friends.',
+      );
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           builder: (_) =>
@@ -1585,9 +1665,9 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
             const SizedBox(height: 10),
             _TimeStrip(start: _start, onPick: _pickStart),
             const _Head('Where'),
-            if (_canHostAnywhere && !_outdoors) ...[
+            if (!_outdoors) ...[
               SegmentBar(
-                labels: const ['Book a court', 'Another place'],
+                labels: const ['Book a court', 'My own place'],
                 index: _anywhere ? 1 : 0,
                 onChanged: (i) => setState(() => _anywhere = i == 1),
               ),
@@ -1599,6 +1679,7 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                 label: _outdoors ? 'Meeting point' : 'Court or address',
                 icon: Icons.place_outlined,
               ),
+              if (_ownPlace) ..._ownPlaceFields(),
               if (_outdoors) ...[
                 const SizedBox(height: 10),
                 AppTextField(
@@ -1648,7 +1729,10 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  SpotMeter(joined: 1, capacity: _capacity),
+                  SpotMeter(
+                    joined: _ownPlace && !_hostPlays ? 0 : 1,
+                    capacity: _capacity,
+                  ),
                 ],
               ),
             ),
@@ -1738,18 +1822,106 @@ class _CreateMatchScreenState extends State<CreateMatchScreen> {
         ),
       ),
       bottomNavigationBar: BottomBar(
-        title: price == null
+        title: _ownPlace
+            ? _price == 0
+                  ? 'Free'
+                  : money(_price * 100, 'JOD')
+            : price == null
             ? null
             : money((price / _capacity).round(), _court!.currency),
         subtitle: 'per player',
         child: PrimaryButton(
-          label: 'Publish game',
+          label: _ownPlace && !_canHostAnywhere
+              ? 'Send for approval'
+              : 'Publish game',
           busy: _busy,
           onPressed: _noCourt || _court != null ? _publish : null,
         ),
       ),
     );
   }
+
+  /// What a court owner or organiser adds for a game at their own place.
+  List<Widget> _ownPlaceFields() => [
+    const SizedBox(height: 10),
+    SecondaryButton(
+      label: _spot == null ? 'Add the location' : 'Location added',
+      icon: _spot == null
+          ? Icons.add_location_alt_outlined
+          : Icons.check_rounded,
+      onPressed: () async {
+        FocusScope.of(context).unfocus();
+        final spot = await Navigator.of(context).push<AppLocation>(
+          MaterialPageRoute(
+            builder: (_) => const LocationPickerScreen(selectForResult: true),
+          ),
+        );
+        if (spot != null && mounted) setState(() => _spot = spot);
+      },
+    ),
+    const SizedBox(height: 14),
+    SegmentBar(
+      labels: const ['1 hour', '1.5 hours', '2 hours'],
+      index: _minutes ~/ 30 - 2,
+      onChanged: (i) => setState(() => _minutes = (i + 2) * 30),
+    ),
+    const _Head('Price per player'),
+    CardBox(
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Cash at the court',
+              style: TextStyle(color: AppColors.muted),
+            ),
+          ),
+          CounterButton(
+            icon: Icons.remove_rounded,
+            tooltip: tr('Less'),
+            onTap: _price == 0 ? null : () => setState(() => _price--),
+          ),
+          SizedBox(
+            width: 84,
+            child: Text(
+              _price == 0 ? 'Free' : money(_price * 100, 'JOD'),
+              textAlign: TextAlign.center,
+              style: display(17),
+            ),
+          ),
+          CounterButton(
+            icon: Icons.add_rounded,
+            tooltip: tr('More'),
+            onTap: _price == 100 ? null : () => setState(() => _price++),
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 10),
+    CardBox(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: SwitchListTile.adaptive(
+        contentPadding: EdgeInsets.zero,
+        value: _hostPlays,
+        activeTrackColor: AppColors.ink,
+        onChanged: (value) => setState(() => _hostPlays = value),
+        title: Text('I am playing too', style: display(15)),
+      ),
+    ),
+    if (!_canHostAnywhere) ...[
+      const SizedBox(height: 10),
+      AppTextField(
+        controller: _phone,
+        label: 'Your phone number',
+        icon: Icons.phone_outlined,
+        keyboardType: TextInputType.phone,
+      ),
+      const SizedBox(height: 6),
+      Text(
+        'Only PlayUp sees it, to confirm the game with you.',
+        style: TextStyle(color: AppColors.muted),
+      ),
+    ],
+  ];
 
   Widget _courtList() {
     if (_courtError != null) {

@@ -5,6 +5,7 @@ import 'games_domain.dart';
 import 'leaderboard_domain.dart';
 import 'main.dart';
 import 'more_screens.dart';
+import 'review_games.dart';
 import 'ui.dart';
 
 /// Me: my card, how my rating moves, and everything I own in the app.
@@ -18,6 +19,7 @@ class ProfileOverviewScreen extends StatefulWidget {
 class _ProfileOverviewScreenState extends State<ProfileOverviewScreen> {
   late final _profile = AppRepository.instance.currentUserDoc();
   late final _games = myGamesStream();
+  late final _manager = AppRepository.instance.canCreateExternalMatches();
   String? _sport;
 
   @override
@@ -95,6 +97,16 @@ class _ProfileOverviewScreenState extends State<ProfileOverviewScreen> {
               PastGameTile(game: game),
           ],
           const SizedBox(height: 14),
+          FutureBuilder<bool>(
+            future: _manager,
+            builder: (context, manager) => manager.data == true
+                ? SettingsTile(
+                    icon: Icons.fact_check_rounded,
+                    title: 'Games to approve',
+                    onTap: () => openPage(context, const ReviewGamesScreen()),
+                  )
+                : const SizedBox.shrink(),
+          ),
           for (final (icon, title, page) in <(IconData, String, Widget)>[
             (Icons.stadium_rounded, 'My bookings', const MyBookingsScreen()),
             (Icons.group_rounded, 'Friends', const FriendsScreen()),

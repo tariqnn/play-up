@@ -6,7 +6,7 @@ import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onDocumentCreated, onDocumentWritten} from "firebase-functions/v2/firestore";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {setGlobalOptions} from "firebase-functions/v2/options";
-import {assertTransition, calculateEffectiveHourlyRate, calculateNextReliability, calculateSettlement, calculateTotal, canHostExternalMatches, canPublishPublicProfile, audienceAllows, isFairSplit, matchOutcome, overlaps, rateTeams, userBlockDocumentId} from "./domain";
+import {assertTransition, calculateEffectiveHourlyRate, calculateNextReliability, calculateSettlement, calculateTotal, canHostExternalMatches, hostedGameDetails, canPublishPublicProfile, audienceAllows, isFairSplit, matchOutcome, overlaps, rateTeams, userBlockDocumentId} from "./domain";
 import {arabicTitle} from "./arabic";
 import {randomBytes} from "node:crypto";
 import {defineSecret, defineString} from "firebase-functions/params";
@@ -961,7 +961,7 @@ export const sendMatchMessage = onCall(callableOptions, async (request) => {
   const matchId = text(request.data?.matchId, "matchId"); const body = text(request.data?.body, "message");
   if (body.length > 1000) throw new HttpsError("invalid-argument", "Message is too long.");
   const match = (await db.collection("matches").doc(matchId).get()).data();
-  if (!match || !(match.players ?? []).includes(uid)) throw new HttpsError("permission-denied", "Join this match before chatting.");
+  if (!match || !(match.hostId === uid || (match.players ?? []).includes(uid))) throw new HttpsError("permission-denied", "Join this match before chatting.");
   const otherPlayers: string[] = (match.players ?? []).filter((playerId: string) => playerId !== uid);
   const blockChecks = await Promise.all(otherPlayers.map((playerId) =>
     db.collection("userBlocks").doc(userBlockDocumentId(uid, playerId)).get(),
@@ -1251,8 +1251,18 @@ export const createExternalMatch = onCall(callableOptions, async (request) => {
   const title = text(request.data?.title, "title");
   const sport = text(request.data?.sport, "sport");
   const isOpenAirActivity = ["cycling", "running"].includes(sport.toLowerCase());
-  if (!isOpenAirActivity && !canHostExternalMatches(user)) {
-    throw new HttpsError("permission-denied", "This account is not enabled for external match hosting.");
+  // A game at someone's own place is checked by PlayUp before players see it.
+  const needsReview = !isOpenAirActivity && !canHostExternalMatches(user);
+  const own = isOpenAirActivity ? null : hostedGameDetails(request.data);
+  if (typeof own === "string") throw new HttpsError("invalid-argument", own);
+  if (needsReview && !own!.phone) {
+    throw new HttpsError("invalid-argument", "Add a phone number so PlayUp can check the game with you.");
+  }
+  if (needsReview) {
+    const waiting = await db.collection("matches").where("hostId", "==", uid).where("status", "==", "pending").limit(10).get();
+    if (waiting.size >= 10) {
+      throw new HttpsError("resource-exhausted", "You have 10 games waiting for approval. Wait for an answer first.");
+    }
   }
   const skill = text(request.data?.skill, "skill");
   const venueNote = text(request.data?.venueNote, "venueNote");
@@ -1303,6 +1313,11 @@ export const createExternalMatch = onCall(callableOptions, async (request) => {
     : null;
   const matchRef = db.collection("matches").doc();
   const options = gameOptions(request.data, user);
+  const hostPlays = own?.hostPlays ?? true;
+  const minutes = own?.durationMinutes ?? 60;
+  const reviewers = needsReview
+    ? (await db.collection("users").where("role", "==", "superAdmin").limit(20).get()).docs.map(doc => doc.id)
+    : [];
   await db.runTransaction(async (tx) => {
     tx.create(matchRef, {
       ...options,
@@ -1321,24 +1336,34 @@ export const createExternalMatch = onCall(callableOptions, async (request) => {
         activityNotes,
         latitude: safeLatitude,
         longitude: safeLongitude,
-      } : {}),
+      } : {
+        ...(safeLatitude !== null && safeLongitude !== null ? {latitude: safeLatitude, longitude: safeLongitude} : {}),
+      }),
       bookingId: null,
       source: isOpenAirActivity ? "communityActivity" : "external",
       startUtc: Timestamp.fromDate(start),
-      endUtc: Timestamp.fromDate(new Date(start.valueOf() + 60 * 60_000)),
+      endUtc: Timestamp.fromDate(new Date(start.valueOf() + minutes * 60_000)),
       skillRange: skill,
       type,
       ranked: type === "Competitive",
-      status: "open",
+      status: needsReview ? "pending" : "open",
       capacity,
       currency: "JOD",
-      totalMinor: 0,
-      players: [uid],
-      playerNames: [user.displayName ?? "Player"],
-      neededPlayers: capacity - 1,
+      totalMinor: (own?.priceMinor ?? 0) * capacity,
+      players: hostPlays ? [uid] : [],
+      playerNames: hostPlays ? [user.displayName ?? "Player"] : [],
+      neededPlayers: hostPlays ? capacity - 1 : capacity,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
+    // Only the server reads this, so players never see the phone number.
+    if (own?.phone) tx.create(matchRef.collection("private").doc("contact"), {phone: own.phone});
+    for (const userId of reviewers) {
+      tx.create(db.collection("notifications").doc(), {
+        userId, type: "gameReview", title: "A new game needs approval", body: `${title} · ${venueNote}`,
+        matchId: matchRef.id, read: false, createdAt: FieldValue.serverTimestamp(),
+      });
+    }
     tx.create(db.collection("auditLogs").doc(), {
       actorId: uid,
       action: "match.createExternal",
@@ -1347,7 +1372,62 @@ export const createExternalMatch = onCall(callableOptions, async (request) => {
       createdAt: FieldValue.serverTimestamp(),
     });
   });
-  return {matchId: matchRef.id};
+  return {matchId: matchRef.id, pending: needsReview};
+});
+
+/** Games at private places that PlayUp has not checked yet, soonest first. */
+export const listGamesToReview = onCall(callableOptions, async (request) => {
+  const uid = requireAuth(request);
+  if (!canHostExternalMatches(await profile(uid))) {
+    throw new HttpsError("permission-denied", "Only PlayUp managers can review games.");
+  }
+  const snapshot = await db.collection("matches").where("status", "==", "pending").limit(100).get();
+  const games = await Promise.all(snapshot.docs.map(async (doc) => {
+    const match = doc.data();
+    const contact = (await doc.ref.collection("private").doc("contact").get()).data();
+    return {
+      id: doc.id, title: match.title, sport: match.sport, place: match.venueNote, hostName: match.hostName,
+      phone: contact?.phone ?? "", capacity: match.capacity, totalMinor: match.totalMinor, currency: match.currency,
+      startUtc: match.startUtc.toDate().toISOString(), endUtc: match.endUtc.toDate().toISOString(),
+      latitude: match.latitude ?? null, longitude: match.longitude ?? null,
+    };
+  }));
+  return {games: games.sort((a, b) => a.startUtc.localeCompare(b.startUtc))};
+});
+
+export const reviewGame = onCall(callableOptions, async (request) => {
+  const uid = requireAuth(request);
+  if (!canHostExternalMatches(await profile(uid))) {
+    throw new HttpsError("permission-denied", "Only PlayUp managers can review games.");
+  }
+  const matchId = text(request.data?.matchId, "matchId");
+  if (typeof request.data?.approve !== "boolean") throw new HttpsError("invalid-argument", "Choose approve or decline.");
+  const approve = request.data.approve as boolean;
+  const reason = typeof request.data?.reason === "string" ? request.data.reason.trim().slice(0, 200) : "";
+  const ref = db.collection("matches").doc(matchId);
+  await db.runTransaction(async (tx) => {
+    const match = (await tx.get(ref)).data();
+    if (!match || match.status !== "pending") throw new HttpsError("failed-precondition", "This game was already answered.");
+    if (approve && match.startUtc.toDate() <= new Date()) {
+      throw new HttpsError("failed-precondition", "This game's time has already passed.");
+    }
+    tx.update(ref, {
+      status: approve ? "open" : "declined",
+      ...(approve ? {} : {declineReason: reason}),
+      reviewedBy: uid, reviewedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.create(db.collection("notifications").doc(), {
+      userId: match.hostId, type: approve ? "gameApproved" : "gameDeclined",
+      title: approve ? "Your game is live" : "Your game was not approved",
+      body: approve || !reason ? String(match.title ?? "") : reason,
+      matchId, read: false, createdAt: FieldValue.serverTimestamp(),
+    });
+    tx.create(db.collection("auditLogs").doc(), {
+      actorId: uid, action: approve ? "match.approve" : "match.decline", entity: "match", entityId: matchId,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return {ok: true};
 });
 
 export const listAvailableCourts = onCall(callableOptions, async (request) => {
@@ -1753,16 +1833,18 @@ export const sendBookingReminders = onSchedule("every 15 minutes", async () => {
 
 export const closeStartedMatches = onSchedule("every 5 minutes", async () => {
   const snapshot = await db.collection("matches")
-    .where("status", "in", ["open", "full"])
+    .where("status", "in", ["open", "full", "pending"])
     .where("startUtc", "<=", Timestamp.now())
     .limit(500)
     .get();
   if (snapshot.empty) return;
   const batch = db.batch();
   snapshot.docs.forEach(document => {
+    // Nobody answered in time, so it was never shown to players.
+    const missed = document.data().status === "pending";
     batch.update(document.ref, {
-      status: "started",
-      startedAt: FieldValue.serverTimestamp(),
+      status: missed ? "declined" : "started",
+      ...(missed ? {} : {startedAt: FieldValue.serverTimestamp()}),
       updatedAt: FieldValue.serverTimestamp(),
     });
   });
@@ -2019,7 +2101,7 @@ export const cancelOutsideMatch = onCall(callableOptions, async (request) => {
     const match = (await tx.get(ref)).data();
     if (!match || match.hostId !== uid) throw new HttpsError("permission-denied", "Only the host can cancel this game.");
     if (match.bookingId) throw new HttpsError("failed-precondition", "Cancel the court booking instead.");
-    if (!["open", "full"].includes(String(match.status))) throw new HttpsError("failed-precondition", "This game can no longer be cancelled.");
+    if (!["open", "full", "pending"].includes(String(match.status))) throw new HttpsError("failed-precondition", "This game can no longer be cancelled.");
     tx.update(ref, {status: "cancelled", cancelledAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()});
     for (const userId of (match.players ?? []).filter((id: string) => id !== uid)) {
       tx.create(db.collection("notifications").doc(), {

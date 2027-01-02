@@ -289,6 +289,7 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.status in ['open', 'full'];
       allow read: if active() && (
         request.auth.uid in resource.data.players
+        || resource.data.get('hostId', '') == request.auth.uid
         || permission('matchmaking.manage')
         || sameAcademy(resource.data.get('academyId', ''))
       );
@@ -296,7 +297,10 @@ service cloud.firestore {
       allow delete: if false;
 
       match /messages/{messageId} {
-        allow read: if active() && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.players;
+        allow read: if active() && (
+          request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.players
+          || get(/databases/$(database)/documents/matches/$(matchId)).data.get('hostId', '') == request.auth.uid
+        );
         allow write: if false;
       }
     }

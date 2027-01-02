@@ -72,6 +72,7 @@ class OpenMatch {
       longitude = (d['longitude'] as num?)?.toDouble(),
       status = (d['status'] ?? 'open').toString(),
       source = (d['source'] ?? '').toString(),
+      declineReason = (d['declineReason'] ?? '').toString(),
       groupId = (d['communityGroupId'] ?? '').toString(),
       activityDistance = (d['activityDistance'] ?? '').toString(),
       activityNotes = (d['activityNotes'] ?? '').toString(),
@@ -96,7 +97,7 @@ class OpenMatch {
 
   final String? id;
   final String title, sport, host, hostId, court, skill, type, currency;
-  final String bookingId, status, source, groupId;
+  final String bookingId, status, source, groupId, declineReason;
   final String activityDistance, activityNotes, audience, lookingFor;
   final String scoreStatus, scoreSubmittedBy;
   final int? hostReliability;
@@ -113,7 +114,11 @@ class OpenMatch {
   int get needed => math.max(0, capacity - joined);
   bool get full => needed == 0;
   bool get started => startUtc != null && !startUtc!.isAfter(DateTime.now());
-  bool get cancelled => status == 'cancelled';
+  bool get cancelled => status == 'cancelled' || status == 'declined';
+
+  /// Posted by an organiser and not yet checked by PlayUp.
+  bool get pending => status == 'pending';
+  bool get declined => status == 'declined';
   bool get onCourt => bookingId.isNotEmpty;
   bool get hasTeams => teamA.isNotEmpty && teamB.isNotEmpty;
   bool has(String? uid) => uid != null && playerIds.contains(uid);
@@ -180,6 +185,24 @@ Stream<List<OpenMatch>> myGamesStream() {
     games.sort((a, b) => a.startUtc!.compareTo(b.startUtc!));
     return games;
   });
+}
+
+/// Games I posted without playing in them, for example for my own court.
+Stream<List<OpenMatch>> myPostedGamesStream() {
+  if (myId == null) return Stream.value(const []);
+  return FirebaseFirestore.instance
+      .collection('matches')
+      .where('hostId', isEqualTo: myId)
+      .limit(100)
+      .snapshots()
+      .map(
+        (snapshot) =>
+            [
+                for (final doc in snapshot.docs)
+                  OpenMatch.fromMap(doc.data(), id: doc.id),
+              ].where((game) => !game.has(myId) && !game.started).toList()
+              ..sort((a, b) => a.startUtc!.compareTo(b.startUtc!)),
+      );
 }
 
 double ratingIn(Map<String, dynamic> profile, String sport) {
@@ -359,7 +382,11 @@ class OpenMatchCard extends StatelessWidget {
                     SpotMeter(joined: game.joined, capacity: game.capacity),
                     const SizedBox(height: 7),
                     Text(
-                      game.has(myId)
+                      game.pending
+                          ? 'Waiting for approval'
+                          : game.declined
+                          ? 'Not approved'
+                          : game.has(myId)
                           ? 'You are in'
                           : game.full
                           ? 'Full, join the waiting list'
@@ -450,6 +477,7 @@ class PlayScreen extends StatefulWidget {
 class _PlayScreenState extends State<PlayScreen> {
   late final _open = openMatchesStream();
   late final _mine = myGamesStream();
+  late final _posted = myPostedGamesStream();
   late String _sport = widget.initialSport ?? 'All';
   String? get _court => widget.initialCourt;
   int _tab = 0;
@@ -615,12 +643,32 @@ class _PlayScreenState extends State<PlayScreen> {
   }
 
   Widget _myGames() => StreamBuilder<List<OpenMatch>>(
+    stream: _posted,
+    builder: (context, snapshot) {
+      final games = [...?snapshot.data?.where((g) => g.status != 'cancelled')];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (games.isNotEmpty) ...[
+            const SectionHeader(title: 'Games you posted'),
+            const SizedBox(height: 10),
+            for (final game in games) OpenMatchCard(match: game),
+            const SizedBox(height: 18),
+          ],
+          _joinedGames(posted: games.isNotEmpty),
+        ],
+      );
+    },
+  );
+
+  Widget _joinedGames({required bool posted}) => StreamBuilder<List<OpenMatch>>(
     stream: _mine,
     builder: (context, snapshot) {
       if (!snapshot.hasData) return const LoadingBlock(height: 170);
       final games = snapshot.data!.where((game) => !game.cancelled).toList();
       final next = games.where((game) => !game.started).toList();
       final past = games.where((game) => game.started).toList().reversed;
+      if (games.isEmpty && posted) return const SizedBox.shrink();
       if (games.isEmpty) {
         return EmptyState(
           icon: Icons.sports_rounded,
