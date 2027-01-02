@@ -164,3 +164,15 @@ test("a game at the organiser's own place needs sensible details", () => {
     assert.equal(typeof hostedGameDetails(bad), "string");
   }
 });
+
+test("only people who played at a court can rate it", () => {
+  const {playedAt} = require("../lib/domain.js");
+  const now = new Date("2027-01-02T12:00:00Z");
+  const game = (status, start, courtId = "c1") => ({courtId, status, startUtc: {toDate: () => new Date(start)}});
+  assert.equal(playedAt(game("completed", "2027-01-01T18:00:00Z"), "c1", now), true);
+  assert.equal(playedAt(game("started", "2027-01-02T11:00:00Z"), "c1", now), true);
+  assert.equal(playedAt(game("completed", "2027-01-01T18:00:00Z", "c2"), "c1", now), false);
+  assert.equal(playedAt(game("cancelled", "2027-01-01T18:00:00Z"), "c1", now), false);
+  assert.equal(playedAt(game("confirmed", "2027-01-03T18:00:00Z"), "c1", now), false);
+  assert.equal(playedAt({courtId: "c1", status: "completed"}, "c1", now), false);
+});

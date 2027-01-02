@@ -210,3 +210,15 @@ export function isFairSplit(players: string[], teamA: string[], teamB: string[])
 export function audienceAllows(audience: unknown, gender: unknown): boolean {
   return audience !== "women" || gender === "female";
 }
+
+/** Whether this game or booking took place at the court: it was not called off and has started. */
+export function playedAt(
+  record: {courtId?: unknown; status?: unknown; startUtc?: {toDate?: () => Date} | null},
+  courtId: string,
+  now: Date,
+): boolean {
+  const start = record.startUtc?.toDate?.();
+  return record.courtId === courtId
+    && ["confirmed", "checkedIn", "completed", "started"].includes(String(record.status))
+    && start instanceof Date && start < now;
+}

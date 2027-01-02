@@ -49,6 +49,12 @@ class LocationService with WidgetsBindingObserver {
   final current = ValueNotifier<AppLocation?>(null);
   final loading = ValueNotifier<bool>(false);
   DateTime _read = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// When the phone itself measured the last place it gave.
+  DateTime? _taken;
+
+  /// When the phone gave the place that is kept now.
+  DateTime? _kept;
   bool _watching = false;
 
   Future<AppLocation?> initialize() async {
@@ -56,12 +62,23 @@ class LocationService with WidgetsBindingObserver {
     final lat = prefs.getDouble('location_latitude');
     final lng = prefs.getDouble('location_longitude');
     final label = prefs.getString('location_label');
-    if (realPlace(lat, lng) && label != null) {
+    final fromDevice = prefs.getBool('location_from_device') ?? false;
+    final readAt = prefs.getInt('location_read_at');
+    if (readAt != null) _kept = DateTime.fromMillisecondsSinceEpoch(readAt);
+    // Yesterday's place would show yesterday's distances. Without a new one
+    // the app says where a court is, not how far.
+    if (realPlace(lat, lng) &&
+        label != null &&
+        !placeIsOld(
+          fromDevice: fromDevice,
+          readAt: _kept,
+          now: DateTime.now(),
+        )) {
       current.value = AppLocation(
         latitude: lat!,
         longitude: lng!,
         label: label,
-        fromDevice: prefs.getBool('location_from_device') ?? false,
+        fromDevice: fromDevice,
       );
     }
     if (!_watching) {
@@ -81,6 +98,7 @@ class LocationService with WidgetsBindingObserver {
   /// did not choose an area myself: opening the app never asks for anything,
   /// and nothing is sent to the address service.
   Future<void> refreshQuietly() async {
+    _forgetOld();
     final old = current.value;
     if (old != null && !old.fromDevice) return;
     if (DateTime.now().difference(_read) < const Duration(minutes: 2)) return;
@@ -107,7 +125,19 @@ class LocationService with WidgetsBindingObserver {
         ),
       );
     } catch (error) {
-      debugPrint('The saved place stays: $error');
+      debugPrint('No new place: $error');
+    }
+  }
+
+  void _forgetOld() {
+    final place = current.value;
+    if (place != null &&
+        placeIsOld(
+          fromDevice: place.fromDevice,
+          readAt: _kept,
+          now: DateTime.now(),
+        )) {
+      current.value = null;
     }
   }
 
@@ -143,6 +173,14 @@ class LocationService with WidgetsBindingObserver {
         position = last;
       } else if (asked && android) {
         position = await read(phone: false);
+      } else if (!android) {
+        // Indoors: Wi-Fi and phone masts are quick and good enough.
+        position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 8),
+          ),
+        );
       } else {
         rethrow;
       }
@@ -151,6 +189,7 @@ class LocationService with WidgetsBindingObserver {
       throw StateError('The phone gave an empty place.');
     }
     _read = DateTime.now();
+    _taken = position.timestamp;
     return position;
   }
 
@@ -205,8 +244,14 @@ class LocationService with WidgetsBindingObserver {
   Future<void> setManual(AppLocation value) => _keep(value);
 
   Future<void> _keep(AppLocation value) async {
+    _kept = value.fromDevice ? _taken ?? DateTime.now() : null;
     current.value = value;
     final prefs = await SharedPreferences.getInstance();
+    if (_kept == null) {
+      await prefs.remove('location_read_at');
+    } else {
+      await prefs.setInt('location_read_at', _kept!.millisecondsSinceEpoch);
+    }
     await prefs.setDouble('location_latitude', value.latitude);
     await prefs.setDouble('location_longitude', value.longitude);
     await prefs.setString('location_label', value.label);

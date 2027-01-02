@@ -123,6 +123,11 @@ service cloud.firestore {
             && request.resource.data.platformCommissionBps >= 0
             && request.resource.data.platformCommissionBps <= 10000));
     }
+    // A venue cannot rate itself.
+    function ratingFields() {
+      return ['ratingSum', 'ratingCount', 'googleRating', 'googleRatingCount', 'googleMapsUrl'];
+    }
+
     function validCourt() {
       return request.resource.data.academyId is string
         && request.resource.data.name is string
@@ -211,12 +216,14 @@ service cloud.firestore {
     match /courts/{courtId} {
       allow read: if true;
       allow create: if validCourt() && (permission('academies.manage') ||
-        (request.resource.data.academyId == me().data.academyId
+        (!request.resource.data.keys().hasAny(ratingFields())
+          && request.resource.data.academyId == me().data.academyId
           && (role('academyOwner') || permission('academy.courts.manage'))));
       allow update: if validCourt() && (permission('academies.manage') ||
         ((ownsAcademy(resource.data.academyId)
           || academyPermission(resource.data.academyId, 'academy.courts.manage')
           || assignedCourt(courtId, resource.data.academyId))
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(ratingFields())
           && request.resource.data.academyId == resource.data.academyId));
       allow delete: if permission('academies.manage') ||
         ownsAcademy(resource.data.academyId) ||

@@ -410,8 +410,6 @@ class AdminCollectionScreen extends StatelessWidget {
         {
           'name': 'PlayUp Test Academy - TEST ONLY',
           'sports': 'Basketball',
-          'rating': 'Test venue',
-          'distance': 'Test location',
           'featured': false,
           'gradient': 'teal',
           'icon': 'court',
@@ -434,8 +432,6 @@ class AdminCollectionScreen extends StatelessWidget {
         'name': 'PlayUp Test Court — TEST ONLY',
         'subtitle': 'TEST ONLY • Basketball • Not a real venue',
         'sport': 'Basketball',
-        'rating': 'Test venue',
-        'distance': 'Test location',
         'price': 'JOD 1.00 / hr (test)',
         'basePriceMinor': 100,
         'currency': 'JOD',
@@ -751,8 +747,6 @@ class AdminCourtsScreen extends StatelessWidget {
       fields: [
         AdminField('name', 'Court name'),
         AdminField('subtitle', 'Sport / type'),
-        AdminField('rating', 'Rating (e.g. 4.8 (128))'),
-        AdminField('distance', 'Distance (e.g. 1.2 km)'),
         AdminField('price', 'Price (e.g. JOD 21 / hr)'),
         AdminField('image', 'Image URL (https://...)'),
       ],
@@ -776,8 +770,6 @@ class AdminAcademiesScreen extends StatelessWidget {
       fields: [
         AdminField('name', 'Academy name'),
         AdminField('sports', 'Sports (e.g. Basketball • Padel)'),
-        AdminField('rating', 'Rating'),
-        AdminField('distance', 'Distance'),
         AdminField('image', 'Image URL (https://...)'),
       ],
     );

@@ -45,6 +45,7 @@ import 'social.dart';
 import 'courts.dart';
 import 'kit.dart';
 import 'location_service.dart';
+import 'ratings.dart';
 import 'near.dart';
 import 'welcome.dart';
 import 'community_owner.dart';
@@ -1988,25 +1989,6 @@ class AppRepository {
     });
   }
 
-  Future<void> submitRating(
-    int rating,
-    List<String> tags,
-    String comment,
-  ) async {
-    try {
-      final user = FirebaseAuth.instance.currentUser;
-      await _db.collection('reviews').add({
-        'userId': user?.uid,
-        'rating': rating,
-        'tags': tags,
-        'comment': comment,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    } catch (error) {
-      throw DomainValidationException('Rating could not be submitted: $error');
-    }
-  }
-
   Stream<bool> isFavorite(String courtId) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || courtId.isEmpty) return Stream.value(false);
@@ -2043,7 +2025,6 @@ class Court {
     required this.name,
     required this.subtitle,
     required this.rating,
-    required this.distance,
     required this.price,
     required this.gradient,
     required this.icon,
@@ -2060,6 +2041,7 @@ class Court {
     this.description = '',
     this.phone = '',
     this.email = '',
+    this.google,
     this.bookable = true,
     this.active = true,
     this.openingHour = 6,
@@ -2072,7 +2054,6 @@ class Court {
   final String name;
   final String subtitle;
   final String rating;
-  final String distance;
   final String price;
   final List<Color> gradient;
   final IconData icon;
@@ -2089,6 +2070,9 @@ class Court {
   final String description;
   final String phone;
   final String email;
+
+  /// What Google Maps says about the venue, kept apart from our own players.
+  final GoogleRating? google;
   final bool bookable;
   final bool active;
   final int openingHour;
@@ -2978,7 +2962,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                         subtitle: (data['sport'] ?? 'Sports court').toString(),
                         sport: (data['sport'] ?? 'Sport').toString(),
                         rating: '—',
-                        distance: '',
                         price:
                             '${data['currency'] ?? 'JOD'} ${(((data['totalMinor'] as num?)?.toInt() ?? 0) / 100).toStringAsFixed(2)}',
                         currency: (data['currency'] ?? 'JOD').toString(),

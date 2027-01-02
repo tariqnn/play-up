@@ -6,7 +6,7 @@ import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {onDocumentCreated, onDocumentWritten} from "firebase-functions/v2/firestore";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import {setGlobalOptions} from "firebase-functions/v2/options";
-import {assertTransition, calculateEffectiveHourlyRate, calculateNextReliability, calculateSettlement, calculateTotal, canHostExternalMatches, hostedGameDetails, canPublishPublicProfile, audienceAllows, isFairSplit, matchOutcome, overlaps, rateTeams, userBlockDocumentId} from "./domain";
+import {assertTransition, calculateEffectiveHourlyRate, calculateNextReliability, calculateSettlement, calculateTotal, canHostExternalMatches, hostedGameDetails, canPublishPublicProfile, audienceAllows, isFairSplit, matchOutcome, overlaps, playedAt, rateTeams, userBlockDocumentId} from "./domain";
 import {arabicTitle} from "./arabic";
 import {randomBytes} from "node:crypto";
 import {defineSecret, defineString} from "firebase-functions/params";
@@ -2070,6 +2070,44 @@ export const setWaitlist = onCall(callableOptions, async (request) => {
     tx.update(ref, {
       waitlist: waiting ? FieldValue.arrayUnion(uid) : FieldValue.arrayRemove(uid),
       updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return {ok: true};
+});
+
+/** One to five stars for a court, from someone who has played there. Rating again changes the old one. */
+export const rateCourt = onCall(callableOptions, async (request) => {
+  const uid = requireAuth(request);
+  await profile(uid);
+  const courtId = text(request.data?.courtId, "courtId");
+  if (courtId.includes("/")) throw new HttpsError("invalid-argument", "courtId is invalid.");
+  const rating = request.data?.rating;
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HttpsError("invalid-argument", "Choose 1 to 5 stars.");
+  const [matches, bookings] = await Promise.all([
+    db.collection("matches").where("players", "array-contains", uid).get(),
+    db.collection("bookings").where("participants", "array-contains", uid).get(),
+  ]);
+  if (![...matches.docs, ...bookings.docs].some((entry) => playedAt(entry.data(), courtId, new Date()))) {
+    throw new HttpsError("failed-precondition", "You can rate a court after you have played there.");
+  }
+  const courtRef = db.collection("courts").doc(courtId);
+  const reviewRef = db.collection("reviews").doc(`${uid}_${courtId}`);
+  await db.runTransaction(async (tx) => {
+    const [court, old] = await Promise.all([tx.get(courtRef), tx.get(reviewRef)]);
+    if (!court.exists) throw new HttpsError("not-found", "Court not found.");
+    const academyId = String(court.data()!.academyId ?? "");
+    const academyRef = academyId ? db.collection("academies").doc(academyId) : null;
+    const academy = academyRef ? await tx.get(academyRef) : null;
+    const before = old.exists ? Number(old.data()!.rating) : null;
+    const change = {
+      ratingSum: FieldValue.increment(rating - (before ?? 0)),
+      ratingCount: FieldValue.increment(before === null ? 1 : 0),
+    };
+    tx.update(courtRef, change);
+    if (academyRef && academy?.exists) tx.update(academyRef, change);
+    tx.set(reviewRef, {
+      userId: uid, courtId, academyId, rating, tags: [], comment: "",
+      createdAt: old.data()?.createdAt ?? FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
     });
   });
   return {ok: true};

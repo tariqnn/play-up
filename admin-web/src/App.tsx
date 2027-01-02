@@ -96,7 +96,7 @@ const modules: Module[] = [
     collection: "academies",
     icon: Building2,
     permission: "academies.manage",
-    columns: ["name", "status", "currency"],
+    columns: ["name", "status", "currency", "googleRating", "googleRatingCount", "googleMapsUrl"],
   },
   {
     label: "Courts",
@@ -112,6 +112,9 @@ const modules: Module[] = [
       "openingHour",
       "closingHour",
       "timezone",
+      "googleRating",
+      "googleRatingCount",
+      "googleMapsUrl",
     ],
   },
   {

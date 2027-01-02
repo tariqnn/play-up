@@ -66,6 +66,8 @@ test('academy A cannot read or modify academy B private records', async () => {
 test('academy owner can update a court in own tenant without changing tenant', async () => {
   const db = env.authenticatedContext('owner-a').firestore();
   await assertSucceeds(updateDoc(doc(db, 'courts/court-a'), {name: 'Updated', academyId: 'academy-a'}));
+  await assertFails(updateDoc(doc(db, 'courts/court-a'), {ratingSum: 500, ratingCount: 100}));
+  await assertFails(updateDoc(doc(db, 'courts/court-a'), {googleRating: 5}));
   await assertFails(updateDoc(doc(db, 'courts/court-a'), {academyId: 'academy-b'}));
 });
 

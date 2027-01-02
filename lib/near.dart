@@ -38,6 +38,21 @@ double bearingTo(double lat1, double lon1, double lat2, double lon2) {
   return (math.atan2(y, x) + 2 * math.pi) % (2 * math.pi);
 }
 
+/// How long the phone's last place still counts as where I am.
+const placeLasts = Duration(minutes: 30);
+
+/// Whether a place the phone gave at [readAt] is too old to measure from. An
+/// area I chose myself never gets old.
+bool placeIsOld({
+  required bool fromDevice,
+  required DateTime? readAt,
+  required DateTime now,
+}) =>
+    fromDevice &&
+    (readAt == null ||
+        readAt.isAfter(now.add(const Duration(minutes: 5))) ||
+        now.difference(readAt) > placeLasts);
+
 /// "350 m", "4.2 km", "18 km".
 String kmLabel(double km) {
   if (km < .975) return '${math.max(1, (km * 1000 / 50).round()) * 50} m';

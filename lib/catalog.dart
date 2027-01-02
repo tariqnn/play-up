@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart' hide Text;
 
 import 'main.dart';
 import 'location_service.dart';
+import 'ratings.dart';
 import 'more_screens.dart';
 import 'test_data_seed.dart';
 import 'academy_profile_data.dart';
@@ -112,7 +113,6 @@ const _academySeed = <Map<String, dynamic>>[
   {
     'name': 'Amman Sports Academy',
     'sports': 'Basketball • Padel • Volleyball',
-    'rating': '4.8 (128)',
     'address': 'Sports City, Amman',
     'latitude': 31.9862,
     'longitude': 35.9024,
@@ -130,7 +130,6 @@ const _academySeed = <Map<String, dynamic>>[
   {
     'name': 'Abdoun Padel Academy',
     'sports': 'Basketball • Football',
-    'rating': '4.7 (96)',
     'address': 'Abdoun, Amman',
     'latitude': 31.9418,
     'longitude': 35.9296,
@@ -147,7 +146,6 @@ const _academySeed = <Map<String, dynamic>>[
   {
     'name': 'Jordan Hoops Academy',
     'sports': 'Basketball • 3x3',
-    'rating': '4.6 (74)',
     'address': 'Khalda, Amman',
     'latitude': 31.9994,
     'longitude': 35.8434,
@@ -269,8 +267,8 @@ Court _courtFrom(Map<String, dynamic> d, {String id = ''}) => Court(
   name: (d['name'] ?? 'Court').toString(),
   subtitle: (d['subtitle'] ?? d['address'] ?? d['sport'] ?? 'Sports court')
       .toString(),
-  rating: (d['rating'] ?? 'Not rated').toString(),
-  distance: (d['distance'] ?? 'Distance unavailable').toString(),
+  rating: playerRating(d),
+  google: GoogleRating.from(d),
   price: _courtPrice(d),
   gradient: gradientFor(d['gradient'] as String?),
   icon: iconFor(d['icon'] as String?),
@@ -317,8 +315,8 @@ Academy _academyFrom(String id, Map<String, dynamic> d) => Academy(
   id: id,
   name: (d['name'] ?? 'Academy').toString(),
   sports: (d['sports'] ?? 'Multi-sport').toString(),
-  rating: (d['rating'] ?? 'Not rated').toString(),
-  distance: (d['distance'] ?? 'Distance unavailable').toString(),
+  rating: playerRating(d),
+  google: GoogleRating.from(d),
   featured: d['featured'] == true,
   gradient: gradientFor(d['gradient'] as String?),
   icon: iconFor(d['icon'] as String?),

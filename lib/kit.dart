@@ -1037,8 +1037,8 @@ String courtPlace(Court court) {
   ].where((part) => part.isNotEmpty).join(' · ');
 }
 
-bool hasRating(Court court) =>
-    RegExp(r'^\d(\.\d)?( ?\(\d+\))?$').hasMatch(court.rating.trim());
+/// Our own players first, then Google.
+bool hasRating(Court court) => court.rating.isNotEmpty || court.google != null;
 
 class _Rating extends StatelessWidget {
   const _Rating(this.court);
@@ -1050,7 +1050,12 @@ class _Rating extends StatelessWidget {
     children: [
       Icon(Icons.star_rounded, color: AppColors.ink, size: 17),
       const SizedBox(width: 2),
-      Text(court.rating, style: const TextStyle(fontWeight: FontWeight.w700)),
+      Text(
+        court.rating.isNotEmpty
+            ? court.rating
+            : 'Google ${court.google!.label}',
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
     ],
   );
 }

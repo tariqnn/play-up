@@ -1046,4 +1046,9 @@ const kArabic = <String, String>{
   'Good to see you.': 'نوّرت.',
   'At least 8 characters': '8 أحرف أو أكثر',
   'Loading': 'عم يحمّل',
+  'Rate this court': 'قيّم الملعب',
+  'How was the court?': 'كيف كان الملعب؟',
+  'Thanks. Your rating counts now.': 'شكرًا. تقييمك انحسب.',
+  'You can rate a court after you have played there.':
+      'بتقدر تقيّم الملعب بعد ما تلعب فيه.',
 };

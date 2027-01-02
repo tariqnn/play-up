@@ -1,3 +1,4 @@
+import 'booking_domain.dart' show DomainValidationException;
 import 'catalog.dart';
 import 'leaderboard_domain.dart';
 import 'location_service.dart';
@@ -183,9 +184,24 @@ class CourtDetailsScreen extends StatelessWidget {
     );
   }
 
+  /// The server only counts people who have really played here.
+  Future<void> _rate(BuildContext context) async {
+    if (myId == null) return askToSignIn(context);
+    final stars = await showModalBottomSheet<int>(
+      context: context,
+      builder: (_) => _StarSheet(court.name),
+    );
+    if (stars == null || !context.mounted) return;
+    try {
+      await callServer('rateCourt', {'courtId': court.id, 'rating': stars});
+      if (context.mounted) showNote(context, 'Thanks. Your rating counts now.');
+    } on DomainValidationException catch (error) {
+      if (context.mounted) showNote(context, error.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final hasRating = double.tryParse(court.rating) != null;
     String hour(int value) =>
         '${(value + 11) % 12 + 1}:00 ${value % 24 < 12 ? 'AM' : 'PM'}';
     return Scaffold(
@@ -212,11 +228,20 @@ class CourtDetailsScreen extends StatelessWidget {
                         Tag(court.sport, color: AppColors.ink),
                       ],
                     ),
-                    if (hasRating)
+                    if (court.rating.isNotEmpty)
                       Tag(
                         court.rating,
                         icon: Icons.star_rounded,
                         color: AppColors.gold,
+                      ),
+                    if (court.google case final google?)
+                      GestureDetector(
+                        onTap: () => openLink(context, google.url),
+                        child: Tag(
+                          'Google ${google.label}',
+                          icon: Icons.star_rounded,
+                          color: AppColors.gold,
+                        ),
                       ),
                     if (court.bookable)
                       Tag(
@@ -309,6 +334,14 @@ class CourtDetailsScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (court.id.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  SecondaryButton(
+                    label: 'Rate this court',
+                    icon: Icons.star_outline_rounded,
+                    onPressed: () => _rate(context),
+                  ),
+                ],
                 if (court.description.trim().isNotEmpty) ...[
                   const SizedBox(height: 22),
                   Text('About', style: display(18)),
@@ -378,6 +411,46 @@ class CourtDetailsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _StarSheet extends StatelessWidget {
+  const _StarSheet(this.name);
+  final String name;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      20,
+      0,
+      20,
+      24 + MediaQuery.paddingOf(context).bottom,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('How was the court?', style: display(20)),
+        const SizedBox(height: 6),
+        Text(
+          name,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.muted),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var stars = 1; stars <= 5; stars++)
+              IconButton(
+                tooltip: '$stars / 5',
+                iconSize: 38,
+                onPressed: () => Navigator.pop(context, stars),
+                icon: Icon(Icons.star_outline_rounded, color: AppColors.ink),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
 }
 
 class _Photos extends StatefulWidget {

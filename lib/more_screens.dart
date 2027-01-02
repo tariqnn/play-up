@@ -14,6 +14,7 @@ import 'catalog.dart';
 import 'design_system.dart';
 import 'location_service.dart';
 import 'main.dart';
+import 'ratings.dart';
 
 // ---------------------------------------------------------------------------
 // Shared data
@@ -722,7 +723,6 @@ class Academy {
     required this.name,
     required this.sports,
     required this.rating,
-    required this.distance,
     required this.featured,
     required this.gradient,
     required this.icon,
@@ -736,13 +736,13 @@ class Academy {
     this.description = '',
     this.trainingPackages = const [],
     this.packages = const [],
+    this.google,
   });
 
   final String id;
   final String name;
   final String sports;
   final String rating;
-  final String distance;
   final bool featured;
   final List<Color> gradient;
   final IconData icon;
@@ -756,6 +756,7 @@ class Academy {
   final String description;
   final List<String> trainingPackages;
   final List<AcademyPackage> packages;
+  final GoogleRating? google;
 
   double? distanceKmFrom(AppLocation? location) {
     if (location == null || latitude == null || longitude == null) return null;
@@ -992,6 +993,16 @@ class _AcademyCard extends StatelessWidget {
                       Text(
                         _cleanAcademyRating(academy.rating),
                         style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(width: 14),
+                    ],
+                    if (academy.google case final google?) ...[
+                      Text(
+                        'Google ${google.label}',
+                        style: TextStyle(
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(width: 14),
                     ],
@@ -1328,6 +1339,15 @@ class _AcademyProfileScreenState extends State<AcademyProfileScreen> {
                               icon: CupertinoIcons.star_fill,
                               label: _cleanAcademyRating(academy.rating),
                               accent: AppColors.gold,
+                            ),
+                          if (academy.google case final google?)
+                            GestureDetector(
+                              onTap: () => openLink(context, google.url),
+                              child: _AcademyFactChip(
+                                icon: CupertinoIcons.star_fill,
+                                label: 'Google ${google.label}',
+                                accent: AppColors.gold,
+                              ),
                             ),
                           _AcademyFactChip(
                             icon: CupertinoIcons.location_solid,

@@ -144,7 +144,6 @@ void main() {
       name: 'Infinity Basketball Court',
       subtitle: 'Indoor basketball court',
       rating: 'Not rated',
-      distance: 'Distance unavailable',
       price: 'Contact venue',
       gradient: [Color(0xFF102A43), Color(0xFF1F7A8C)],
       icon: Icons.sports_basketball,

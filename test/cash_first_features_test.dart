@@ -14,7 +14,6 @@ void main() {
         basePriceMinor: 1500,
         currency: 'JOD',
         rating: '4.9',
-        distance: '1.2 km',
         gradient: [Color(0xFF000000), Color(0xFF111111)],
         icon: CupertinoIcons.sportscourt,
         address: 'Amman',
